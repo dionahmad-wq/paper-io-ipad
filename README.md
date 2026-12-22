@@ -61,6 +61,13 @@ Danach am Rechner <http://localhost:8080> öffnen.
 - Im Shop gibt es Muster, Hüte, Spuren und Kill-Effekte. Sie ändern nur das Aussehen und sind auch online für alle sichtbar.
 - Echtes Geld spielt keine Rolle. Münzen und Käufe liegen nur auf dem Gerät.
 
+## Konto
+
+- **Konto anlegen** in der Lobby erstellt einen Passkey: anmelden per Face ID, Touch ID oder Gerätecode, ohne E-Mail und Passwort.
+- Der Spielstand liegt im Passkey selbst (WebAuthn `largeBlob`), auf Apple-Geräten also im iCloud-Schlüsselbund. Einen Server gibt es nicht.
+- Sichern und Laden brauchen jeweils eine Bestätigung und geschehen deshalb nur auf Knopfdruck.
+- Voraussetzung sind iPadOS 17 oder neuer und HTTPS. Der Passkey gilt nur für die Adresse, unter der er angelegt wurde.
+
 ## Modi
 
 | Modus | Ablauf |
@@ -93,6 +100,7 @@ Steuerungsart und Lenkempfindlichkeit lassen sich in der Lobby (Regler-Symbol) u
 | `src/flags.js` | Flaggen-Registry mit eingebetteten SVGs (generiert) |
 | `src/ui.js` | Onboarding, Lobby, Dialoge, HUD |
 | `src/input.js` | Touch- und Tastatursteuerung |
+| `src/account.js` | Konto per Passkey |
 | `src/shop.js` | Katalog, Münzen, Tagesgeschenk |
 | `src/net.js` | Online-Räume: Host rechnet, Gäste empfangen |
 | `src/audio.js`, `src/storage.js` | Web-Audio-Klänge, `localStorage` |

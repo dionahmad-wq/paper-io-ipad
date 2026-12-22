@@ -29,7 +29,7 @@ async function open({ w = 1180, h = 820, round, data, settings } = {}) {
   // Nur im Test: innerer Zustand lesbar, Rundenzeit verkürzbar
   await page.route('**/src/main.js', async (r) => { let b = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8') + '\nwindow.__t = () => ({ state, me, engine, bots, Bot, renderer });';
     if (round) b = b.replace('ROUND = 180', 'ROUND = ' + round); r.fulfill({ contentType: 'text/javascript', body: b }); });
-  if (data) await page.addInitScript((d) => { if (!localStorage.length) localStorage.setItem('paper-io-ipad:v1', JSON.stringify(d)); }, { ...data, settings });
+  if (data) await page.addInitScript((d) => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('paper-io-ipad:v1', JSON.stringify(d)); } }, { ...data, settings });
   await page.goto(url); await page.waitForFunction(() => window.__t);
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
@@ -89,6 +89,23 @@ const cases = {
     await p.tap('#dlgShop [data-close]'); await p.reload(); await p.waitForFunction(() => window.__t); assert.equal(await get(() => __t().me.hat), 'wizard');
     await p.tap('#play'); await state('play'); await get(() => { const { me, engine: e } = __t(); me.kills = 4; e.kill(me, me, 'self'); });
     await state('over'); assert.match(await p.textContent('#oCoins'), /^\+2\d Münzen/); assert.ok(await coins() >= 80); await p.waitForTimeout(400); await shot('muenzen');
+  },
+  async 'Konto per Passkey: anlegen, sichern, abmelden, anmelden'() {
+    const { page: p, shot, get } = await open({ data: { ...PROFILE, coins: 460, owned: ['hat:cap'] } });
+    const cdp = await p.context().newCDPSession(p); await cdp.send('WebAuthn.enable');
+    const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, hasLargeBlob: true, isUserVerified: true, automaticPresenceSimulation: true } });
+    const data = () => get(() => JSON.parse(localStorage['paper-io-ipad:v1'] || '{}')), note = (re) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector('#aNote').textContent), re);
+    const reloaded = async (tap) => { await get(() => { window.__old = 1; }); await tap(); await p.waitForFunction(() => window.__t && !window.__old); };
+    await p.waitForTimeout(300); await shot('konto-lobby'); await p.tap('#account'); await p.waitForTimeout(400); await shot('konto-neu');
+    await p.tap('#aCreate'); await note('angelegt'); await p.waitForTimeout(100); let d = await data(); assert.ok(d.account.at > 0, 'gleich gesichert'); assert.equal(await p.textContent('#account'), 'Konto: gesichert'); await shot('konto-angemeldet');
+    await p.tap('#dlgAccount [data-close]'); await p.tap('#shop'); await p.tap('#hGift'); await p.tap('#dlgShop [data-close]'); assert.match(await p.textContent('#account'), /jetzt sichern/);
+    await p.tap('#account'); await reloaded(() => p.tap('#aLogout')); assert.ok(await vis(p, '#dlgProfile')); assert.deepEqual(await data(), {});
+    await p.waitForTimeout(400); await shot('konto-onboarding'); assert.deepEqual(await overflow(p, '#dlgProfile .pLeft button'), []);
+    await reloaded(() => p.tap('#pLogin')); assert.equal(await p.textContent('#lobbyName'), PROFILE.profile.name); d = await data(); assert.equal(d.coins, 510); assert.deepEqual(d.owned, ['hat:cap']);
+    // Abgelehnte Bestätigung: verständliche Meldung, nichts verloren
+    await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: false });
+    await p.tap('#account'); await p.tap('#aLogout'); await p.waitForTimeout(300); // unverändert gesichert: Abmelden braucht keine Bestätigung
+    await p.waitForFunction(() => window.__t); await p.waitForSelector('#pLogin'); await p.tap('#pLogin'); await note('Abgebrochen'); assert.deepEqual(await data(), {});
   },
   async 'Zeit-Modus endet mit Platzierung (1024×690)'() {
     const { page: p, shot, state } = await open({ w: 1024, h: 690, round: 4, data: PROFILE, settings: { mode: 'time', bots: 10 } });

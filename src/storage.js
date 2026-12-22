@@ -1,5 +1,5 @@
 /** Lokale Persistenz. Privates Surfen kann localStorage sperren; das Spiel läuft dann ohne Speichern weiter. */
-export const VERSION = 8; // zusammen mit CACHE in sw.js erhöhen
+export const VERSION = 9; // zusammen mit CACHE in sw.js erhöhen
 const KEY = 'paper-io-ipad:v1';
 const DEFAULTS = {
   profile: null, // { name, flag }
@@ -11,13 +11,18 @@ const DEFAULTS = {
 
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const raw = load();
-export const store = {
-  profile: raw.profile && typeof raw.profile.name === 'string' ? raw.profile : DEFAULTS.profile,
+/** Macht aus gespeicherten Rohdaten (Gerät oder Konto) einen vollständigen Spielstand. */
+export const hydrate = (raw) => ({
+  profile: raw.profile && typeof raw.profile.name === 'string' ? { name: raw.profile.name, flag: raw.profile.flag } : DEFAULTS.profile,
   settings: { ...DEFAULTS.settings, ...raw.settings },
   best: { ...DEFAULTS.best, ...raw.best },
   hinted: !!raw.hinted,
   coins: Number.isFinite(raw.coins) ? Math.max(0, Math.floor(raw.coins)) : DEFAULTS.coins,
   owned: Array.isArray(raw.owned) ? raw.owned.filter((k) => typeof k === 'string') : [],
   giftDay: typeof raw.giftDay === 'string' ? raw.giftDay : '',
-};
+});
+export const store = { ...hydrate(raw), account: raw.account && typeof raw.account.id === 'string' ? raw.account : null }; // account: { id, saved, at }
+/** Alles, was ins Konto gehört, als kompakter Text in fester Reihenfolge. */
+export const exportSave = () => { const { account, ...rest } = store; return JSON.stringify(rest); };
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* Speichern nicht möglich */ } }
+export function clear() { try { localStorage.removeItem(KEY); } catch { /* nichts gespeichert */ } }

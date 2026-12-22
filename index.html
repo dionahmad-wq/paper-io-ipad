@@ -43,6 +43,7 @@
       <div><h2 id="lobbyName"></h2><p id="lobbyFlagName"></p></div>
     </div>
     <button class="btn soft" id="editProfile">Profil bearbeiten</button>
+    <button class="btn soft" id="account"></button>
     <h3>Bestwerte</h3>
     <dl class="stats">
       <div><dt>Größte Fläche</dt><dd id="bShare"></dd></div>
@@ -108,6 +109,7 @@
       <button type="button" class="icon" id="pRandom" aria-label="Zufallsname"><svg><use href="#i-dice"/></svg></button></div>
     <p id="pErr" class="err" role="alert"></p>
     <div class="actions"><button class="btn main" id="pSave"></button><button type="button" class="btn soft" data-close>Abbrechen</button></div>
+    <button type="button" class="btn soft" id="pLogin">Ich habe schon ein Konto</button>
   </div>
   <div class="pRight">
     <label class="search"><svg><use href="#i-search"/></svg><input id="fSearch" type="search" placeholder="Flagge suchen, z. B. Kurdistan" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Flagge suchen"></label>
@@ -165,6 +167,16 @@
     <div class="seg" id="segShop"></div>
     <div class="flags goods scroll" id="hGrid"></div>
   </div>
+</div></div>
+
+<div class="veil" id="dlgAccount" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="aTitle">
+  <h2 id="aTitle">Konto</h2>
+  <p id="aText"></p>
+  <div class="stack" data-a="guest"><button class="btn main" id="aCreate">Konto anlegen</button><button class="btn soft" id="aLogin">Anmelden</button></div>
+  <div class="stack" data-a="user"><button class="btn main" id="aSave">Spielstand sichern</button><button class="btn soft" id="aLoad">Stand aus dem Konto laden</button><button class="btn soft" id="aLogout">Abmelden</button></div>
+  <p class="note" id="aNote" role="status"></p>
+  <p class="hint" id="aHint"></p>
+  <button class="btn soft" data-close>Schließen</button>
 </div></div>
 
 <div class="veil" id="dlgPause" hidden><div class="sheet small" role="dialog" aria-modal="true" aria-labelledby="zTitle">

@@ -6,6 +6,7 @@ import { FLAGS, REGIONS, findFlags, flagUrl, getFlag, hasFlag, preloadFlag } fro
 import { LEVELS } from './ai.js';
 import { COLORS, PATTERNS, patternTile, preview, tones } from './renderer.js';
 import { VERSION, store, save } from './storage.js';
+import * as account from './account.js';
 import { GIFT, ITEMS, KINDS, buy, fallback, giftReady, takeGift } from './shop.js';
 import { play, setSound } from './audio.js';
 import { cleanCode, validCode } from './net.js';
@@ -88,7 +89,7 @@ export function openProfile() {
   $('pTitle').textContent = first ? 'Willkommen!' : 'Profil bearbeiten';
   $('pIntro').textContent = first ? 'Wähle deinen Namen und deine Flagge.' : 'Name und Flagge gelten ab der nächsten Runde.';
   $('pSave').textContent = first ? 'Los geht’s' : 'Speichern';
-  document.querySelector('#dlgProfile [data-close]').hidden = first;
+  document.querySelector('#dlgProfile [data-close]').hidden = first; $('pLogin').hidden = !first || !account.available();
   const local = (navigator.language.split('-')[1] || navigator.language).toLowerCase();
   $('pName').value = store.profile?.name || ''; $('fSearch').value = ''; region = 'beliebt';
   showNameError(''); drawFlags();
@@ -165,7 +166,7 @@ export function init() {
   $('patterns').onclick = (e) => { const b = e.target.closest('button'); if (b) { play('tap'); set('pattern')(b.dataset.k); } };
   for (const b of document.querySelectorAll('[data-bots]')) b.onclick = () => { play('tap'); set('bots')(s.bots + +b.dataset.bots); };
   for (const i of document.querySelectorAll('[data-set]')) i.onchange = () => { s[i.dataset.set] = i.checked; save(); syncToggles(); play('tap'); };
-  initProfile(); initShop();
+  initProfile(); initShop(); initAccount();
   $('editProfile').onclick = () => { play('tap'); openProfile(); };
   $('sVersion').textContent = `Version ${VERSION}`;
   // Holt garantiert den neuesten Stand; Profil und Bestwerte liegen in localStorage und bleiben erhalten
@@ -203,6 +204,48 @@ export function init() {
   refreshLobby();
 }
 
+// ------------------------------------------------------------------ Konto
+
+function syncAccount(note = '') {
+  const a = store.account, due = account.dirty();
+  $('account').textContent = a ? (due ? 'Konto: jetzt sichern' : 'Konto: gesichert') : 'Konto anlegen';
+  $('account').classList.toggle('due', due);
+  for (const d of document.querySelectorAll('#dlgAccount [data-a]')) d.hidden = (d.dataset.a === 'user') !== !!a;
+  $('aText').textContent = !account.available() ? 'Dieser Browser unterstützt keine Passkeys. Öffne das Spiel in Safari oder vom Home-Bildschirm.'
+    : !a ? 'Melde dich mit Face ID, Touch ID oder deinem Gerätecode an. Ohne E-Mail, ohne Passwort, ohne Newsletter.'
+    : due ? (a.at ? 'Seit dem letzten Sichern hat sich etwas geändert.' : 'Dein Konto ist angelegt. Sichere jetzt deinen Spielstand.')
+    : `Alles gesichert, zuletzt am ${new Date(a.at).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} Uhr.`;
+  $('aHint').textContent = a ? 'Spielst du auf mehreren Geräten? Sichere hier und lade den Stand dann auf dem anderen Gerät. Beim Abmelden wird zuerst gesichert und danach dieses Gerät geleert.'
+    : 'Dein Konto ist ein Passkey in deinem Passwort-Manager, bei Apple im iCloud-Schlüsselbund. Darin liegen Name, Flagge, Rekorde, Münzen und Käufe. Einen Server von uns gibt es nicht.';
+  $('aLogin').disabled = $('aCreate').disabled = !account.available();
+  $('aSave').disabled = !due; $('aLoad').textContent = 'Stand aus dem Konto laden';
+  $('aNote').textContent = note;
+}
+
+function initAccount() {
+  let busy = false;
+  /** Führt eine Kontoaktion aus; `after` entscheidet, ob neu geladen wird. Fehler landen als Text im Dialog. */
+  const run = async (job, done, reload) => {
+    if (busy) return;
+    busy = true; play('tap'); $('aNote').textContent = 'Bitte bestätigen …';
+    try { await job(); play('coin'); if (reload) { location.reload(); return; } refreshLobby(); syncAccount(done); }
+    catch (e) { refreshLobby(); syncAccount(account.errorText(e)); }
+    busy = false;
+  };
+  const show = () => { play('tap'); syncAccount(); open('dlgAccount'); };
+  $('account').onclick = show;
+  $('pLogin').onclick = () => { show(); run(account.login, '', true); };
+  $('aLogin').onclick = () => run(account.login, '', true);
+  // Safari verlangt je Abfrage eine Berührung: Klappt das Sichern direkt danach nicht, bleibt der Knopf dafür stehen
+  $('aCreate').onclick = () => run(async () => { await account.create(); try { await account.upload(); } catch { /* siehe Hinweistext */ } }, store.account ? '' : 'Dein Konto ist angelegt.');
+  $('aSave').onclick = () => run(account.upload, 'Gesichert!');
+  $('aLoad').onclick = () => {
+    if (account.dirty() && $('aLoad').textContent !== 'Wirklich ersetzen?') { play('tap'); $('aLoad').textContent = 'Wirklich ersetzen?'; $('aNote').textContent = 'Ungesicherter Fortschritt auf diesem Gerät geht dabei verloren.'; return; }
+    run(account.download, '', true);
+  };
+  $('aLogout').onclick = () => run(account.logout, '', true);
+}
+
 // ------------------------------------------------------------------ Shop
 
 let kind = 'hat', chosen = null; // angetippter Artikel; null = nur anschauen, was man trägt
@@ -212,6 +255,7 @@ const wearing = (i) => store.settings[i.kind] === i.id, owns = (i) => store.owne
 function syncCoins() {
   for (const n of document.querySelectorAll('[data-coins]')) n.textContent = store.coins.toLocaleString('de-DE');
   $('giftDot').hidden = !giftReady(store);
+  syncAccount(); // jede Münze ist auch ungesicherter Fortschritt
 }
 
 function syncShop(note = '') {
