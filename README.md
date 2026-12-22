@@ -1,0 +1,107 @@
+# Paper.io – iPad Edition
+
+Eine Web-App im Stil von Paper.io, gebaut für das iPad im Querformat. Kein Framework, kein Build-Schritt: reines HTML, CSS und JavaScript (ES-Module).
+
+> Inoffizielles Fanprojekt, nicht mit den Rechteinhabern von Paper.io verbunden.
+
+## Starten
+
+ES-Module brauchen einen kleinen Webserver; ein Doppelklick auf `index.html` genügt nicht.
+
+```bash
+python3 -m http.server 8080
+```
+
+Danach am Rechner <http://localhost:8080> öffnen.
+
+## Auf dem iPad spielen (Safari im WLAN)
+
+1. Rechner und iPad mit demselben WLAN verbinden und den Server wie oben starten.
+2. IP-Adresse des Rechners ermitteln:
+   - macOS: `ipconfig getifaddr en0`
+   - Windows: `ipconfig` (Eintrag „IPv4-Adresse“)
+   - Linux: `hostname -I`
+3. Auf dem iPad in Safari `http://<IP-Adresse>:8080` öffnen, z. B. `http://192.168.178.20:8080`.
+4. Lädt die Seite nicht, blockiert meist die Firewall des Rechners den Port 8080.
+
+### Zum Home-Bildschirm hinzufügen
+
+1. In Safari auf **Teilen** tippen (Quadrat mit Pfeil nach oben).
+2. **Zum Home-Bildschirm** wählen und bestätigen.
+3. Das Spiel über das neue Symbol starten: Es läuft dann im Vollbild ohne Safari-Leisten.
+
+Über `http://` im WLAN muss der Rechner beim Spielen laufen. Offline funktioniert die App nur, wenn sie über **HTTPS** ausgeliefert wird (z. B. GitHub Pages), weil Safari Service Worker nur dort zulässt.
+
+## Spielregeln
+
+- Außerhalb deines Gebiets ziehst du eine Spur. Kehrst du zurück, gehört dir alles, was sie umschließt.
+- Berührt jemand deine offene Spur, bist du raus. Das gilt auch für dich selbst.
+- Wer die Spur eines Gegners kreuzt, eliminiert ihn. Auf eigenem Gebiet bist du sicher.
+- **Der Rand ist nicht tödlich.** Du gleitest an ihm entlang, und er zählt beim Erobern als Mauer: Taschen zwischen deiner Spur und dem Rand gehören dir.
+- Verlierst du dein gesamtes Gebiet, scheidest du aus.
+
+| Modus | Ablauf |
+| --- | --- |
+| Klassisch | Ein Leben, kein Zeitlimit. Ab 98 % ist die Arena gewonnen. |
+| Zeit | 3 Minuten, die größte Fläche gewinnt. Ausscheiden beendet die Runde. |
+| Ruhig | Langsamer, Gegner jagen dich nicht, Fehler bringen dich nur zurück zur Basis. Zählt nicht für Rekorde, nur für die Spielzeit. |
+
+Eine Krone wird gezählt, wenn du in einer Runde mindestens 5 Sekunden geführt hast.
+
+## Steuerung
+
+| Eingabe | Wirkung |
+| --- | --- |
+| Joystick (Standard) | Finger irgendwo auflegen und ziehen |
+| Wischen | Kurz in eine Richtung wischen, sie bleibt bestehen |
+| Zeigen | Der Spieler fährt auf den Finger zu |
+| Pfeiltasten / WASD | Lenken am Desktop |
+| P / Esc | Pause |
+
+Steuerungsart und Lenkempfindlichkeit lassen sich in der Lobby (Regler-Symbol) und in der Pause umstellen.
+
+## Aufbau
+
+| Datei | Aufgabe |
+| --- | --- |
+| `src/engine.js` | Simulation: Raster, Spuren, Flood-Fill, Rand, Kollisionen (ohne DOM) |
+| `src/ai.js` | KI-Gegner und Schwierigkeitsgrade |
+| `src/renderer.js` | Canvas, Kamera, Muster, Effekte, Mini-Karte |
+| `src/flags.js` | Flaggen-Registry mit eingebetteten SVGs (generiert) |
+| `src/ui.js` | Onboarding, Lobby, Dialoge, HUD |
+| `src/input.js` | Touch- und Tastatursteuerung |
+| `src/audio.js`, `src/storage.js` | Web-Audio-Klänge, `localStorage` |
+| `src/main.js` | Zustände und Hauptschleife |
+| `sw.js` | Offline-Cache (nur HTTPS/localhost) |
+
+### Tests
+
+```bash
+npm test
+```
+
+`tests/smoke.mjs` prüft zusätzlich die Oberfläche im Browser und braucht Playwright.
+
+### Flaggen ergänzen
+
+Einträge in `tools/build-flags.mjs` ergänzen, dann:
+
+```bash
+npm i --no-save flag-icons circle-flags svgo
+```
+
+```bash
+node tools/build-flags.mjs
+```
+
+Lizenzen der Flaggengrafiken: siehe [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## Zu GitHub hochladen
+
+```bash
+git remote add origin https://github.com/<name>/paper-io-ipad.git
+```
+
+```bash
+git push -u origin main
+```
