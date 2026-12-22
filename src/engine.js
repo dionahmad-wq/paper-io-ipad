@@ -345,8 +345,10 @@ export class Engine {
    *   Ist die Restarena nicht der Spur benachbart, gibt es kein „draußen“ unter den Kandidaten; das
    *   kann nur bei Spuren innerhalb eines schon umschlossenen Lochs passieren, und dort berührt
    *   kein Bereich den Rand.
+   *
+   * `line` ist normalerweise die eigene Spur; bei einer Eliminierung kommt die des Gegners dazu.
    */
-  capture(p) {
+  capture(p, line = p.trail) {
     const { w, h, owner, comp, queue } = this;
     const before = p.cells;
     const victims = new Map();
@@ -359,7 +361,7 @@ export class Engine {
       gained.push(c);
     };
 
-    for (const c of p.trail) {
+    for (const c of line) {
       const x = c % w, y = (c / w) | 0;
       take(c);
       if (x > 0) take(c - 1);
@@ -493,18 +495,37 @@ export class Engine {
       if (v.human && this.gentle && reason !== 'swallow') { this.sendHome(v, reason); continue; }
       const share = this.share(v);
       v.alive = false;
-      // BEUTE (gilt für Menschen und Bots): Das Gebiet geht an den, der eliminiert hat. Bei Selbstberührung
-      // oder wenn beide im selben Schritt ausscheiden, wird es frei.
+      // BEUTE (gilt für Menschen und Bots): Gebiet UND gelaufene Linie gehen an den, der eliminiert hat.
+      // Bei Selbstberührung oder wenn beide im selben Schritt ausscheiden, wird es frei.
       const heir = by && by !== v && by.alive && !list.some((k) => k.victim === by) ? by : null;
       const cells = [];
       for (let c = 0; c < this.n; c++) if (this.owner[c] === v.id) { if (heir) this.claim(c, heir); else this.owner[c] = 0; cells.push(c); }
       v.cells = 0; v.dirty = true;
-      const path = v.path.slice();
+      const path = v.path.slice(), line = v.trail.slice();
       this.clearTrail(v);
+      if (heir && line.length) this.link(heir, line);
       if (by && by !== v) by.kills++;
       this.touch();
       this.emit('kill', { victim: v, by, heir, reason, share, cells, path, x: v.x, y: v.y });
     }
+  }
+
+  /**
+   * Verbindet beide Gebiete: Die Linie des Gegners wird zu Land des Siegers. Sie beginnt am Gebiet des
+   * Gegners und reicht bis zum Berührungspunkt. War der Sieger selbst unterwegs, schließt dort auch
+   * seine Spur, und die Kette Heimat – eigene Spur – fremde Linie – Beute ist lückenlos.
+   */
+  link(p, line) {
+    const w = this.w, px = p.cell % w, py = (p.cell / w) | 0;
+    let near = line[0], best = 1e9;
+    for (const c of line) { const d = Math.abs((c % w) - px) + Math.abs(((c / w) | 0) - py); if (d < best) { best = d; near = c; } }
+    const all = line.slice();
+    if (best <= 5) { // sonst wurde der Gegner aus der Ferne geschluckt, dann gibt es keinen Berührungspunkt
+      let x = near % w, y = (near / w) | 0;
+      while (x !== px || y !== py) { if (x !== px) x += Math.sign(px - x); else y += Math.sign(py - y); all.push(y * w + x); }
+      all.push(...p.trail);
+    }
+    this.capture(p, all);
   }
 
   /** Modus „Ruhig“: Spur verpufft, der Kopf startet wieder auf dem eigenen Gebiet. */

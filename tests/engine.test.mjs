@@ -102,6 +102,20 @@ test('Beute: getrennt liegendes Gebiet übersteht Diebstahl, gegenseitiges Aussc
   const g = e.addPlayer({ name: 'G' }); assert.ok(e.spawn(g), 'Einstieg auch in voller Arena'); assert.equal(f.cells, count(e, f)); assert.equal(g.cells, count(e, g));
 });
 
+test('Beute wird über die Linie des Gegners mit dem eigenen Gebiet verbunden', () => {
+  const linked = (e, p) => { const seen = new Set([p.cell]), q = [p.cell]; // alles vom Kopf aus erreichbar?
+    for (const c of q) for (const d of [c % e.w ? c - 1 : -1, (c + 1) % e.w ? c + 1 : -1, c - e.w, c + e.w]) if (d >= 0 && d < e.n && !seen.has(d) && e.owner[d] === p.id) { seen.add(d); q.push(d); }
+    return seen.size === p.cells; };
+  for (const away of [true, false]) {
+    const e = make(), a = add(e, 15, 10), b = add(e, 55, 38);
+    a.speedMul = 0.0001; drive(e, b, away ? [[55, 20], [30, 20]] : [[55, 11], [19, 11]]); b.speedMul = 0.0001; a.speedMul = 1;
+    if (away) drive(e, a, [[36, 10], [36, 19]]); // unterwegs mit offener Spur; sonst trifft es b am Gebiet von a
+    for (let i = 0; i < 60 && b.alive; i++) { a.target = away ? Math.PI / 2 : 0; e.step(1 / 60); }
+    assert.ok(a.alive && !b.alive); assert.equal(e.owner[38 * e.w + 55], a.id); assert.equal(e.owner[25 * e.w + 55], a.id, 'Linie gehört a');
+    assert.equal(a.trail.length, 0, 'eigene Spur geschlossen'); assert.ok(linked(e, a), 'ein zusammenhängendes Gebiet'); assert.equal(a.cells, count(e, a));
+  }
+});
+
 test('Große Zeitschritte überspringen keine Spur', () => {
   const e = make(), a = add(e, 20, 8), b = add(e, 10, 25);
   a.speedMul = b.speedMul = 0.0001; b.speedMul = 1; drive(e, b, [[60, 25]]); b.speedMul = 0.0001; a.speedMul = 1;
