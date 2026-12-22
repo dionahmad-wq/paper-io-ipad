@@ -130,6 +130,21 @@ const cases = {
     await get(() => { const { me, engine: e } = __t(); e.kill(me, me, 'self'); }); await p.waitForTimeout(300);
     assert.deepEqual(await get(() => [__t().state, __t().me.alive]), ['play', true]);
   },
+  async 'Apple Pencil: antippen, lenken, Handballen stört nicht'() {
+    const { page: p, get, state } = await open({ data: PROFILE, settings: { mode: 'calm', level: 'easy', bots: 5 } });
+    // Nachgebaute Safari-Ereignisse: nur Touch vom Typ „stylus“, keine Pointer-Ereignisse und Klicks („Kritzeln“ verschluckt sie)
+    const pen = (type, x, y, sel) => p.evaluate(([type, x, y, sel]) => { const el = sel ? document.querySelector(sel) : document.getElementById('game'), e = new Event(type, { bubbles: true, cancelable: true }), t = { touchType: 'stylus', clientX: x, clientY: y };
+      e.changedTouches = [t]; e.touches = type === 'touchend' ? [] : [t]; el.dispatchEvent(e); return e.defaultPrevented; }, [type, x, y, sel]);
+    const press = async (sel, dx = 3) => { await pen('touchstart', 100, 100, sel); await pen('touchmove', 100 + dx, 100, sel); return pen('touchend', 100 + dx, 100, sel); };
+    await press('#shop', 60); assert.ok(!(await vis(p, '#dlgShop')), 'Wischen ist kein Tippen');
+    assert.ok(await press('#shop')); assert.ok(await vis(p, '#dlgShop')); await press('#dlgShop [data-close]');
+    await press('#lobby [data-act=settings]'); const on = await p.isChecked('[data-set=map]'); await press('[data-set=map]'); assert.equal(await p.isChecked('[data-set=map]'), !on); await press('#dlgSettings [data-close]');
+    await press('#play'); await state('play'); await get(() => { const { me, engine: e } = __t(); e.clearTrail(me); e.spawn(me, { x: 90, y: 90 }); });
+    const heading = (w) => p.waitForFunction((v) => Math.abs(__t().me.target - v) < 0.05, w, { timeout: 5000 });
+    await pen('touchstart', 300, 600); await pen('touchmove', 340, 600); await heading(0);
+    await get(() => { const g = document.getElementById('game'), o = { bubbles: true, pointerType: 'touch', pointerId: 77 }; g.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: 500, clientY: 700 })); g.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: 420, clientY: 700 })); });
+    await p.waitForTimeout(200); await heading(0); await pen('touchmove', 300, 650); await heading(Math.PI / 2); await pen('touchend', 300, 650);
+  },
   async 'Hochformat zeigt Dreh-Hinweis'() {
     const { page: p, shot } = await open({ w: 820, h: 1180, data: PROFILE }); assert.ok(await vis(p, '#portrait')); await shot('hochformat');
     await p.setViewportSize({ width: 1180, height: 820 }); await p.waitForTimeout(200); assert.ok(!(await vis(p, '#portrait')));

@@ -1,5 +1,5 @@
 /**
- * STEUERUNG: Touch (iPad zuerst), Maus und Tastatur.
+ * STEUERUNG: Touch (iPad zuerst), Apple Pencil, Maus und Tastatur.
  *
  * Alle Modi liefern nur eine Wunschrichtung in Radiant. Die Engine dreht den Kopf mit begrenzter
  * Drehrate dorthin; ein Zittern des Fingers wird dadurch automatisch weggefiltert.
@@ -12,6 +12,7 @@
  *   point   Zeigen: Der Kopf fährt auf den Finger zu. Mit der Maus genügt es, sie zu bewegen.
  *
  * Es zählt immer nur ein Finger (der zuletzt aufgesetzte), aufliegende Handballen stören also nicht dauerhaft.
+ * Solange ein Stift aufliegt, zählt nur er.
  */
 const RADIUS = { stick: 58, swipe: 22 };
 const DEAD = { stick: 9, swipe: 10 };
@@ -33,6 +34,8 @@ export class Input {
     addEventListener('keyup', (e) => { this.keys.delete(e.code); if (this.active) this.fromKeys(); });
     addEventListener('blur', () => { this.keys.clear(); this.release(); });
 
+    this.stylus(canvas);
+
     // iOS-Gesten abschalten: Pinch-Zoom, Gummiband-Scrollen und Doppeltipp-Zoom auf dem Spielfeld.
     // touch-action im CSS reicht in älteren Safari-Versionen allein nicht aus.
     for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
@@ -40,6 +43,28 @@ export class Input {
     document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !e.target.closest?.('.scroll, input[type=range]')) e.preventDefault(); }, { passive: false });
     document.addEventListener('dblclick', (e) => e.preventDefault());
     document.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  /**
+   * Apple Pencil: „Kritzeln“ in iPadOS verschluckt Pointer-Ereignisse und Klicks des Stifts. Touch-Ereignisse kommen
+   * weiter an (touchType „stylus“ gibt es nur in Safari), deshalb laufen Lenken und Antippen dort über sie.
+   */
+  stylus(canvas) {
+    const pen = (e) => [...e.changedTouches].find((t) => t.touchType === 'stylus'), as = (t) => ({ pointerId: 'stylus', pointerType: 'pen', clientX: t.clientX, clientY: t.clientY });
+    let tap = null;
+    document.addEventListener('touchstart', (e) => {
+      const t = pen(e); if (!t) return;
+      if (e.target === canvas) this.down(as(t)); else tap = { x: t.clientX, y: t.clientY, el: e.target.closest?.('button, label') };
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => { const t = pen(e); if (t) this.moveTo(as(t)); }, { passive: true });
+    document.addEventListener('touchcancel', (e) => { if (pen(e)) { tap = null; if (this.id === 'stylus') this.release(); } });
+    document.addEventListener('touchend', (e) => {
+      const t = pen(e); if (!t) return;
+      if (this.id === 'stylus') this.release();
+      if (tap?.el && !tap.el.disabled && Math.hypot(t.clientX - tap.x, t.clientY - tap.y) < 24 && e.target.tagName !== 'INPUT') { e.preventDefault(); tap.el.click(); } // preventDefault: kein zweiter Klick
+      else if (tap && e.target.type === 'checkbox') { e.preventDefault(); e.target.click(); }
+      tap = null;
+    }, { passive: false });
   }
 
   /** @param at Bildschirmposition des Kopfes, nur im Modus „Zeigen“ gebraucht */
@@ -55,8 +80,8 @@ export class Input {
   clear() { this.angle = null; this.release(); }
 
   down(e) {
-    if (!this.active) return;
-    this.id = e.pointerId; this.x = this.ax = e.clientX; this.y = this.ay = e.clientY;
+    if (!this.active || (this.pen && e.pointerType === 'touch')) return; // Handballen neben dem Stift
+    this.pen = e.pointerType === 'pen'; this.id = e.pointerId; this.x = this.ax = e.clientX; this.y = this.ay = e.clientY;
     if (this.mode === 'stick') { this.stickEl.classList.add('on'); this.showStick(); }
   }
 
@@ -76,7 +101,7 @@ export class Input {
     this.knob.style.transform = `translate(${this.x - this.ax}px,${this.y - this.ay}px)`;
   }
 
-  release() { this.id = null; this.stickEl.classList.remove('on'); }
+  release() { this.id = null; this.pen = false; this.stickEl.classList.remove('on'); }
 
   fromKeys() {
     let x = 0, y = 0;
