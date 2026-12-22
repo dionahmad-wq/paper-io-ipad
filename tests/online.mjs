@@ -67,6 +67,8 @@ try {
   await b.click('[data-act=quit]'); await b.click('#dlgPause [data-act=lobby]');
   await host.waitForFunction(() => __t().engine.players.filter((p) => p && !p.gone && p.human).length === 2); await host.waitForTimeout(400);
   assert.equal(await host.evaluate(() => __t().engine.players.filter((p) => p && !p.gone).length), 10); console.log('ok Gast geht, Bot rückt nach');
+  await host.evaluate(() => { __t().engine.step = function () { this.time += 1 / 60; }; }); // sonst kann der Host bei offenem Menü ausscheiden
+  await host.waitForTimeout(1500);
   if ((await host.evaluate(() => __t().state)) === 'play') { await host.click('[data-act=quit]'); assert.match(await host.textContent('#zText'), /Host/); await host.click('#dlgPause [data-act=lobby]'); } else await host.click('#dlgOver [data-act=lobby]');
   await state(a, 'lobby'); assert.match(await a.textContent('#nErr'), /geschlossen/); console.log('ok Host schließt, Gast landet in der Lobby');
   assert.deepEqual(errors, []);

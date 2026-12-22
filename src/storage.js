@@ -1,5 +1,5 @@
 /** Lokale Persistenz. Privates Surfen kann localStorage sperren; das Spiel läuft dann ohne Speichern weiter. */
-export const VERSION = 9; // zusammen mit CACHE in sw.js erhöhen
+export const VERSION = 10; // zusammen mit CACHE in sw.js erhöhen
 const KEY = 'paper-io-ipad:v1';
 const DEFAULTS = {
   profile: null, // { name, flag }

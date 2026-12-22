@@ -84,10 +84,19 @@ test('Wenden an der Wand dreht ins Feld statt in die eigene Spur', () => {
   assert.ok(p.alive); assert.ok(p.y < 49);
 });
 
-test('Selbstkollision, Spurschnitt, Sicherheit zu Hause', () => {
+test('Eigene Spur ungefährlich, Spurschnitt, Sicherheit zu Hause', () => {
   let e = make(), p = add(e, 20, 25);
   drive(e, p, [[45, 25], [45, 35], [35, 35], [35, 15]]);
-  assert.ok(!p.alive); assert.equal(e.drain().find((x) => x.type === 'kill').reason, 'self'); assert.equal(count(e, p), 0);
+  assert.ok(p.alive && p.trail.length, 'über die eigene Spur gefahren, Spur bleibt offen');
+  drive(e, p, [[20, 15], [20, 25]]);
+  assert.ok(p.alive); assert.equal(p.trail.length, 0); assert.equal(e.owner[30 * e.w + 40], p.id, 'gekreuzte Schleife gefüllt'); assert.equal(e.owner[20 * e.w + 28], p.id);
+  assert.deepEqual(holes(e, p), []); assert.equal(p.cells, count(e, p)); assert.ok(!e.trailOf.includes(p.id));
+
+  // Fremde Spur wird auch erwischt, während man auf der eigenen fährt
+  e = make(); p = add(e, 12, 25); const v = add(e, 40, 40);
+  drive(e, p, [[40, 25], [40, 20], [30, 20]]); p.speedMul = 0.0001; drive(e, v, [[40, 27], [38.5, 26.5]]); v.speedMul = 0.0001; p.speedMul = 1;
+  if (v.alive) drive(e, p, [[30, 25], [39, 25]]);
+  assert.ok(p.alive && !v.alive);
 
   e = make(); const a = add(e, 15, 10, { human: true }), b = add(e, 30, 35);
   a.target = b.target = 0; a.speedMul = 0.0001;

@@ -10,13 +10,13 @@
  *   back    fährt zur nächsten eigenen Zelle und schließt
  *   hunt    schneidet eine fremde Spur
  */
-import { angleDiff, HEAD_R } from './engine.js';
+import { angleDiff } from './engine.js';
 import { ITEMS } from './shop.js';
 
 export const LEVELS = {
-  easy: { name: 'Entspannt', think: 0.26, turn: 5, loop: [7, 15], sight: 0, hunt: 0, caution: 1.9, look: 11, slip: 0.05, rest: 1.1 },
-  normal: { name: 'Normal', think: 0.15, turn: 6.5, loop: [10, 24], sight: 34, hunt: 0.45, caution: 1.45, look: 15, slip: 0.015, rest: 0.45 },
-  hard: { name: 'Aggressiv', think: 0.09, turn: 7.5, loop: [13, 34], sight: 60, hunt: 0.9, caution: 1.2, look: 19, slip: 0.004, rest: 0.12 },
+  easy: { name: 'Entspannt', think: 0.26, turn: 5, loop: [7, 15], sight: 0, hunt: 0, caution: 1.9, slip: 0.05, rest: 1.1 },
+  normal: { name: 'Normal', think: 0.15, turn: 6.5, loop: [10, 24], sight: 34, hunt: 0.45, caution: 1.45, slip: 0.015, rest: 0.45 },
+  hard: { name: 'Aggressiv', think: 0.09, turn: 7.5, loop: [13, 34], sight: 60, hunt: 0.9, caution: 1.2, slip: 0.004, rest: 0.12 },
 };
 
 const BOT_NAMES = ['Baran', 'Leyla', 'Mika', 'Zana', 'Noor', 'Yusuf', 'Emma', 'Rojin', 'Luca', 'Sofia', 'Karim', 'Dilan', 'Jonas', 'Amira', 'Tariq', 'Hana',
@@ -84,7 +84,7 @@ export class Bot {
       goal = c < 0 ? { x: p.homeX, y: p.homeY } : { x: (c % e.w) + 0.5, y: ((c / e.w) | 0) + 0.5 };
     }
     if (e.rng() < lv.slip) { p.target = p.angle + (e.rng() - 0.5) * 1.2; return; } // kleiner Lenkfehler
-    p.target = this.safeAngle(Math.atan2(goal.y - p.y, goal.x - p.x), home);
+    p.target = Math.atan2(goal.y - p.y, goal.x - p.x);
   }
 
   /**
@@ -170,44 +170,5 @@ export class Bot {
     if (this.mode === 'hunt') { this.goal = best; return; }
     // Nur zuschlagen, wenn Laune und eigene Lage passen (von zu Hause aus oder sehr nah)
     if ((home || bs < 14) && e.rng() < lv.hunt * lv.think * 4) { this.mode = 'hunt'; this.goal = best; }
-  }
-
-  /**
-   * Simuliert für mehrere Lenkwinkel die nächsten Zellen inklusive Wendekreis und Rand-Clamping
-   * und nimmt den Winkel, der dem Wunsch am nächsten kommt, ohne in die eigene Spur zu führen.
-   */
-  safeAngle(want, home) {
-    const { e, p, lv } = this;
-    if (home && !p.trail.length) return want;
-    let best = want, bs = 1e9;
-    for (let k = 0; k < 15; k++) {
-      const off = (k & 1 ? 1 : -1) * ((k + 1) >> 1) * 0.44;
-      const free = this.probe(want + off, lv.look);
-      const s = Math.abs(off) + (free < lv.look ? 6 + (lv.look - free) * 1.5 : 0);
-      if (s < bs) { bs = s; best = want + off; }
-      if (k === 0 && free >= lv.look) break; // direkter Weg ist frei
-    }
-    return best;
-  }
-
-  probe(target, steps) {
-    const { e, p } = this;
-    let x = p.x, y = p.y, a = p.angle;
-    const turn = (p.turn / (e.speed * p.speedMul)) * 0.9, len = p.trail.length;
-    for (let i = 1; i <= steps; i++) {
-      const d = angleDiff(a, target);
-      a += Math.max(-turn, Math.min(turn, d));
-      x = Math.min(e.w - 0.5, Math.max(0.5, x + Math.cos(a)));
-      y = Math.min(e.h - 0.5, Math.max(0.5, y + Math.sin(a)));
-      const cx = x | 0, cy = y | 0;
-      for (let k = 0; k < 5; k++) {
-        const qx = cx + (k === 1 ? 1 : k === 2 ? -1 : 0), qy = cy + (k === 3 ? 1 : k === 4 ? -1 : 0);
-        if (qx < 0 || qy < 0 || qx >= e.w || qy >= e.h) continue;
-        const c = qy * e.w + qx;
-        if (e.trailOf[c] === p.id && len - e.trailIdx[c] > 9 + HEAD_R) return i;
-      }
-      if (e.owner[cy * e.w + cx] === p.id) return steps; // zu Hause angekommen, ab hier sicher
-    }
-    return steps;
   }
 }

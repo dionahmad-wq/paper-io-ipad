@@ -14,7 +14,6 @@ export const TRAIL_W = 2.3;
 const TAU = Math.PI * 2;
 const SPEED = 19; // Zellen pro Sekunde
 const START_R = 5; // Radius der Startfläche
-const RECENT = 7; // so viele jüngste Spurzellen zählen nicht als Selbstberührung
 const MARGIN = 0.5; // Kopfzentrum bleibt in der Mitte der Randzelle -> die Randzelle wird immer mitbelegt
 const NB = [1, 0, -1, 0, 0, 1, 0, -1];
 
@@ -219,7 +218,7 @@ export class Engine {
    * 3. Latch: Wer den Finger weiter in die Ecke drückt, würde nach dem Abbiegen zurück in die eigene
    *    Spur gelenkt. Solange sich die gewünschte Richtung kaum ändert, wird daher geradeaus gefahren.
    * 4. Wenden an der Wand dreht immer durchs Feldinnere. Über die Wandseite würde der Kopf auf der
-   *    Stelle umklappen und sofort die eigene Spur treffen.
+   *    Stelle umklappen.
    */
   steer(p, dt) {
     const L = p.x <= MARGIN + 1e-6, R = p.x >= this.w - MARGIN - 1e-6;
@@ -320,10 +319,6 @@ export class Engine {
   /** Kopf betritt Zelle c. Liefert false, wenn der Zug damit endet. */
   enter(p, c) {
     p.cell = c;
-    if (this.trailOf[c] === p.id) {
-      if (p.trail.length - this.trailIdx[c] > RECENT) { this.kill(p, p, 'self'); return false; }
-      return true;
-    }
     // Fremde Spur auf dieser oder einer Nachbarzelle (der Kopf ist breiter als eine Zelle)
     const x = c % this.w, y = (c / this.w) | 0;
     this.cut(p, c);
@@ -336,6 +331,7 @@ export class Engine {
       if (p.trail.length) this.capture(p);
       return true;
     }
+    if (this.trailOf[c] === p.id) return true; // die eigene Spur ist ungefährlich, man fährt einfach darüber
     if (!p.trail.length) p.path.push(p.px, p.py);
     this.trailOf[c] = p.id;
     this.trailIdx[c] = p.trail.length;
@@ -526,7 +522,7 @@ export class Engine {
       const share = this.share(v);
       v.alive = false;
       // BEUTE (gilt für Menschen und Bots): Gebiet UND gelaufene Linie gehen an den, der eliminiert hat.
-      // Bei Selbstberührung oder wenn beide im selben Schritt ausscheiden, wird es frei.
+      // Wenn beide im selben Schritt ausscheiden, wird es frei.
       const heir = by && by !== v && by.alive && !list.some((k) => k.victim === by) ? by : null;
       const cells = [];
       for (let c = 0; c < this.n; c++) if (this.owner[c] === v.id) { if (heir) this.claim(c, heir); else this.owner[c] = 0; cells.push(c); }
