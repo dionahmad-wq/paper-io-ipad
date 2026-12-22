@@ -64,7 +64,7 @@ export class Bot {
     else if (this.mode === 'home') this.leave();
 
     if (!home && this.mode !== 'back' && this.inDanger()) this.goBack();
-    if (this.mode === 'hunt' || (lv.hunt && this.mode !== 'back')) this.lookForPrey(home);
+    if (this.mode === 'hunt' || (lv.hunt && this.mode !== 'back' && !this.giant())) this.lookForPrey(home);
 
     let goal;
     if (this.mode === 'hunt') goal = this.goal;
@@ -82,6 +82,12 @@ export class Bot {
     if (e.rng() < lv.slip) { p.target = p.angle + (e.rng() - 0.5) * 1.2; return; } // kleiner Lenkfehler
     p.target = this.safeAngle(Math.atan2(goal.y - p.y, goal.x - p.x), home);
   }
+
+  /**
+   * Durch die Beute-Regel wachsen Bots sprunghaft. Ab einem Viertel der Arena werden sie übermütig: weite
+   * Ausflüge, kein Blick auf Verfolger, keine Jagd. So wechselt die Führung, statt dass einer alles besitzt.
+   */
+  giant() { return this.e.share(this.p) > 0.25; }
 
   goBack() { this.mode = 'back'; this.points = []; }
 
@@ -109,7 +115,7 @@ export class Bot {
   leave() {
     const { e, p, lv } = this;
     this.mode = 'out'; this.outSince = e.time;
-    const size = Math.min(2.2, 1 + e.share(p) * 5) * this.bold;
+    const size = this.giant() ? 3 : Math.min(2.2, 1 + e.share(p) * 5) * this.bold;
     const d1 = (lv.loop[0] + e.rng() * (lv.loop[1] - lv.loop[0])) * size;
     const d2 = d1 * (0.6 + e.rng() * 0.7);
     const a = p.angle, s = e.rng() < 0.5 ? 1 : -1;
@@ -124,6 +130,7 @@ export class Bot {
   /** Kommt ein Gegner eher an meine Spur als ich nach Hause? */
   inDanger() {
     const { e, p, lv } = this;
+    if (this.giant()) return false;
     const c = e.nearestOwn(p, p.x, p.y);
     if (c < 0) return false;
     const home = Math.hypot((c % e.w) - p.x, ((c / e.w) | 0) - p.y);
@@ -151,7 +158,7 @@ export class Bot {
       const qHome = hx < 0 ? 60 : Math.hypot((hx % e.w) - q.x, ((hx / e.w) | 0) - q.y);
       for (let i = 0; i < q.trail.length; i += 3) {
         const t = q.trail[i], x = (t % e.w) + 0.5, y = ((t / e.w) | 0) + 0.5;
-        const d = Math.hypot(x - p.x, y - p.y);
+        const d = Math.hypot(x - p.x, y - p.y) * (q === e.leader && e.share(q) > 0.2 ? 0.55 : 1); // Riesen sind lohnende Beute
         if (d < bs && d < qHome * 1.15 + 5) { bs = d; best = { x, y }; }
       }
     }
