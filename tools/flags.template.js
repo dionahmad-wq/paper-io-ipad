@@ -56,7 +56,7 @@ export function flagUrl(id) {
 
 const images = new Map(); // id -> { img, ready }
 const rasters = new Map(); // id@höhe -> canvas
-const STEPS = [32, 64, 128, 256];
+const STEPS = [32, 64, 128, 256, 512, 1024];
 
 /** Lädt das SVG einmal als Bild; das Promise ist erfüllt, sobald es gezeichnet werden kann. */
 export function preloadFlag(id) {

@@ -26,9 +26,6 @@ const star = (cx, cy, r, f, extra = '', n = 5, inner = 0.382, rot = -90) => { co
     p.push(`${(cx + q * Math.cos(a)).toFixed(1)},${(cy + q * Math.sin(a)).toFixed(1)}`); }
   return `<polygon points="${p.join(' ')}" fill="${f}" ${extra}/>`; };
 
-// Rauten: blaue Rhomben auf dem Gitter, die weißen Zwischenräume ergeben automatisch das Gegenmuster
-const bavaria = () => { let s = ''; for (let j = -1; j < 6; j++) for (let i = -1; i < 12; i++) { const x = i * 92, y = j * 124; s += `M${x} ${y - 62}l46 62-46 62-46-62z`; }
-  return rect(0, 0, W, H, '#fff') + `<path transform="skewX(12)translate(-110 20)" fill="#0098d4" d="${s}"/>`; };
 const checker = () => { let s = rect(0, 0, W, H, '#fff'); for (let y = 0; y < 6; y++) for (let x = 0; x < 8; x++) if ((x + y) % 2 === 0) s += rect(x * 80, y * 80, 80, 80, '#111'); return s; };
 const roma = () => { let s = hs('#0057b8', '#009a44') + `<g fill="none" stroke="#d50032"><circle cx="320" cy="240" r="92" stroke-width="16"/>`;
   for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8; s += `<path stroke-width="7" d="M320 240L${(320 + 88 * Math.cos(a)).toFixed(1)} ${(240 + 88 * Math.sin(a)).toFixed(1)}"/>`; }
@@ -43,9 +40,9 @@ const peace = () => rect(0, 0, W, H, '#2f7de1') + '<g fill="none" stroke="#fff" 
 const crescent = (cx, cy, r, bg, fg) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fg}"/><circle cx="${cx + r * 0.26}" cy="${cy}" r="${r * 0.8}" fill="${bg}"/>`;
 
 // Schriftzug aus der saudischen Flagge (flag-icons), ohne Schwert: Ausschnitt oberhalb von y = 250, vergrößert und zentriert
-const schahada = () => { const src = fs.readFileSync(path.join(NM, 'flag-icons/flags/4x3/sa.svg'), 'utf8');
-  const script = src.match(/<path fill="#[^>]*\/>/g).slice(1).join('').replaceAll('#165d31', '#0b7a3b'); // [0] ist der Hintergrund
-  return rect(0, 0, W, H, '#0b7a3b') + `<clipPath id="k"><path d="M100 90h440v160H100z"/></clipPath><g transform="translate(320 240)scale(1.5)translate(-318 -178)"><g clip-path="url(#k)"><g fill-rule="evenodd" transform="translate(80)scale(.9375)">${script}</g></g></g>`; };
+const schahada = (ground) => { const src = fs.readFileSync(path.join(NM, 'flag-icons/flags/4x3/sa.svg'), 'utf8');
+  const script = src.match(/<path fill="#[^>]*\/>/g).slice(1).join('').replaceAll('#165d31', ground); // [0] ist der Hintergrund
+  return rect(0, 0, W, H, ground) + `<clipPath id="k"><path d="M100 90h440v160H100z"/></clipPath><g transform="translate(320 240)scale(1.5)translate(-318 -178)"><g clip-path="url(#k)"><g fill-rule="evenodd" transform="translate(80)scale(.9375)">${script}</g></g></g>`; };
 
 // Kategorien: europa asien afrika amerika ozeanien regional community
 const OWN = [
@@ -56,27 +53,14 @@ const OWN = [
   ['roma', 'Roma', 'regional community', 'Sinti Romani', roma()],
   ['west-papua', 'Westpapua', 'regional ozeanien', 'Morgenstern Papua', westPapua()],
   ['estelada', 'Katalonien (Estelada)', 'regional europa', 'Catalunya', estelada()],
-  ['bayern', 'Bayern', 'regional europa', 'Deutschland Bundesland Freistaat', bavaria()],
-  ['bw', 'Baden-Württemberg', 'regional europa', 'Deutschland Bundesland Schwaben', hs('#111', '#ffcc00')],
-  ['hessen', 'Hessen', 'regional europa', 'Deutschland Bundesland', hs('#e4002b', '#fff')],
-  ['nrw', 'Nordrhein-Westfalen', 'regional europa', 'Deutschland Bundesland NRW', hs('#009036', '#fff', '#e4002b')],
-  ['sachsen', 'Sachsen', 'regional europa', 'Deutschland Bundesland Freistaat', hs('#fff', '#008a3e')],
-  ['sh-de', 'Schleswig-Holstein', 'regional europa', 'Deutschland Bundesland', hs('#003d8f', '#fff', '#d4213d')],
-  ['thueringen', 'Thüringen', 'regional europa', 'Deutschland Bundesland Freistaat', hs('#fff', '#e4002b')],
   ['schonen', 'Schonen', 'regional europa', 'Skåne Schweden', rect(0, 0, W, H, '#d21034') + rect(185, 0, 88, H, '#fecc02') + rect(0, 196, W, 88, '#fecc02')],
   ['suedossetien', 'Südossetien', 'regional asien', 'Nordossetien Alanien', hs('#fff', '#e4002b', '#ffd500')],
   ['yugoslavia', 'Jugoslawien (1946–1992)', 'regional europa', 'historisch SFRJ', hs('#003893', '#fff', '#de0000') + star(320, 240, 150, '#de0000', 'stroke="#fcd115" stroke-width="13"')],
   ['syria-1980', 'Syrien (1980–2024)', 'regional asien', 'historisch', hs('#ce1126', '#fff', '#000') + star(200, 246, 62, '#007a3d') + star(440, 246, 62, '#007a3d')],
   ['south-vietnam', 'Südvietnam (1949–1975)', 'regional asien', 'historisch Vietnam', rect(0, 0, W, H, '#ffdd00') + rect(0, 156, W, 34, '#e4002b') + rect(0, 223, W, 34, '#e4002b') + rect(0, 290, W, 34, '#e4002b')],
   ['ottoman', 'Osmanisches Reich', 'regional asien europa', 'historisch Türkei', rect(0, 0, W, H, '#c8102e') + crescent(250, 240, 130, '#c8102e', '#fff') + star(400, 240, 62, '#fff', '', 5, 0.382, 180)],
-  ['schahada', 'Schahada', 'regional community', 'Shahada Islam Kalima Tauhid Muslim Glaubensbekenntnis', schahada()],
-  ['pride', 'Regenbogen', 'community', 'Pride LGBTQ queer', hs('#e40303', '#ff8c00', '#ffed00', '#008026', '#24408e', '#732982')],
-  ['trans', 'Transgender', 'community', 'Pride LGBTQ', hs('#5bcefa', '#f5a9b8', '#fff', '#f5a9b8', '#5bcefa')],
-  ['bi', 'Bisexuell', 'community', 'Pride LGBTQ', hw([['#d60270', 2], ['#9b4f96', 1], ['#0038a8', 2]])],
-  ['pan', 'Pansexuell', 'community', 'Pride LGBTQ', hs('#ff218c', '#ffd800', '#21b1ff')],
-  ['lesbian', 'Lesbisch', 'community', 'Pride LGBTQ', hs('#d52d00', '#ff9a56', '#fff', '#d362a4', '#a30262')],
-  ['nonbinary', 'Nichtbinär', 'community', 'Pride LGBTQ enby', hs('#fcf434', '#fff', '#9c59d1', '#2c2c2c')],
-  ['ace', 'Asexuell', 'community', 'Pride LGBTQ', hs('#000', '#a3a3a3', '#fff', '#800080')],
+  ['schahada', 'Schahada (Grün)', 'regional community', 'Shahada Islam Kalima Tauhid Muslim Glaubensbekenntnis', schahada('#0b7a3b')],
+  ['schahada-blau', 'Schahada (Blau)', 'regional community', 'Shahada Islam Kalima Tauhid Muslim Glaubensbekenntnis', schahada('#14265c')],
   ['peace', 'Frieden', 'community', 'Peace', peace()],
   ['esperanto', 'Esperanto', 'community', 'Sprache', rect(0, 0, W, H, '#009a00') + rect(0, 0, 240, 240, '#fff') + star(120, 124, 92, '#009a00')],
   ['pirate', 'Piratenflagge', 'community', 'Jolly Roger Totenkopf', pirate()],

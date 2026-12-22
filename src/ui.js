@@ -2,7 +2,7 @@
  * OBERFLÄCHE  –  Lobby, Onboarding, Dialoge und HUD (alles DOM). Spielentscheidungen fallen in main.js;
  * dieses Modul meldet Bedienung über `on.*` zurück.
  */
-import { FLAGS, REGIONS, findFlags, flagUrl, getFlag, hasFlag, preloadFlag } from './flags.js';
+import { FLAGS, REGIONS, findFlags, flagCanvas, flagUrl, getFlag, hasFlag, preloadFlag } from './flags.js';
 import { LEVELS } from './ai.js';
 import { COLORS, PATTERNS, patternTile, preview, tones } from './renderer.js';
 import { VERSION, store, save } from './storage.js';
@@ -121,11 +121,10 @@ function drawPatterns() {
   const s = store.settings, flag = store.profile?.flag || 'de';
   for (const b of $('patterns').children) {
     b.setAttribute('aria-pressed', b.dataset.k === s.pattern);
-    const c = b.firstElementChild, g = c.getContext('2d'), t = patternTile(b.dataset.k, s.color, flag);
+    const c = b.firstElementChild, g = c.getContext('2d'), t = patternTile(b.dataset.k, s.color);
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = s.color; g.fillRect(0, 0, 96, 96);
-    if (!t) continue;
-    if (b.dataset.k === 'flag') g.drawImage(t.canvas, 8, 10, 140, 108, 0, 10, 96, 74);
-    else { g.scale(0.5, 0.5); g.fillStyle = g.createPattern(t.canvas, 'repeat'); g.fillRect(0, 0, 192, 192); }
+    if (b.dataset.k === 'flag') { const f = flagCanvas(flag, 96); if (f) g.drawImage(f, -16, 0, 128, 96); }
+    else if (t) { g.scale(0.5, 0.5); g.fillStyle = g.createPattern(t.canvas, 'repeat'); g.fillRect(0, 0, 192, 192); }
   }
 }
 

@@ -10,7 +10,7 @@ import { HEAD_R, TRAIL_W } from './engine.js';
 import { flagCanvas } from './flags.js';
 
 export const COLORS = ['#ff5a5f', '#ff8736', '#f7b11d', '#8fc53a', '#2fb36c', '#12ada0', '#22aee3', '#3a7bf0', '#5c5ce8', '#9254e6', '#cf49c2', '#fb669d', '#a8704a', '#586a86'];
-export const PATTERNS = [['solid', 'Einfarbig'], ['stripes', 'Streifen'], ['dots', 'Punkte'], ['checks', 'Karo'], ['zigzag', 'Zickzack'], ['waves', 'Wellen'], ['flag', 'Flaggen-Akzent']];
+export const PATTERNS = [['solid', 'Einfarbig'], ['stripes', 'Streifen'], ['dots', 'Punkte'], ['checks', 'Karo'], ['zigzag', 'Zickzack'], ['waves', 'Wellen'], ['flag', 'Ganze Flagge']];
 
 const FLOOR = '#1b3a66', WAVE = '#264b80', OUTSIDE = '#10233f', FOAM = '#cfeeff', INK = '#1c2340';
 
@@ -116,12 +116,12 @@ const HAT_ART = {
 
 const PX = 24; // Kachelpixel pro Welteinheit
 const tileCache = new Map();
-/** Musterkachel; null, solange die Flagge noch lädt (dann wird einfarbig gezeichnet). */
-export function patternTile(pattern, color, flag) {
-  if (pattern === 'solid' || !pattern) return null;
-  const key = pattern + color + (pattern === 'flag' ? flag : '');
+/** Musterkachel; null = einfarbig. „flag“ ist keine Kachel, siehe Renderer.land(). */
+export function patternTile(pattern, color) {
+  if (pattern === 'solid' || pattern === 'flag' || !pattern) return null;
+  const key = pattern + color;
   if (tileCache.has(key)) return tileCache.get(key);
-  const U = pattern === 'flag' ? [13, 11] : [6, 6], c = newCanvas(U[0] * PX, U[1] * PX), g = c.getContext('2d');
+  const c = newCanvas(6 * PX, 6 * PX), g = c.getContext('2d');
   const W = c.width, H = c.height;
   g.fillStyle = color; g.fillRect(0, 0, W, H);
   g.fillStyle = g.strokeStyle = mix(color, '#ffffff', 0.24);
@@ -141,14 +141,6 @@ export function patternTile(pattern, color, flag) {
     for (const [x, y, r, col] of [[0.3, 0.35, 0.29, color], [0.68, 0.66, 0.3, mix(color, '#ff7ae0', 0.35)]]) { const n = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, r * W); n.addColorStop(0, col); n.addColorStop(1, col + '00'); g.fillStyle = n; g.fillRect(0, 0, W, H); }
     g.fillStyle = '#fff'; for (const [x, y, r] of [[0.12, 0.16, 2.6], [0.42, 0.1, 1.7], [0.8, 0.2, 3.4], [0.56, 0.42, 1.8], [0.2, 0.62, 3], [0.9, 0.52, 1.6], [0.4, 0.86, 2.4], [0.76, 0.9, 1.8]]) { g.beginPath(); g.arc(x * W, y * H, r, 0, 7); g.fill(); }
     g.translate(0.8 * W, 0.2 * H); starPath(g, 9, 4, 0.25); g.fill();
-  }
-  if (pattern === 'flag') {
-    const f = flagCanvas(flag, 128);
-    if (!f) return null;
-    for (const [x, y] of [[0.9, 1], [7.4, 6.5]]) {
-      g.save(); roundRect(g, x * PX, y * PX, 4.7 * PX, 3.52 * PX, 0.5 * PX); g.save(); g.clip(); g.drawImage(f, x * PX, y * PX, 4.7 * PX, 3.52 * PX); g.restore();
-      g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.75)'; g.stroke(); g.restore();
-    }
   }
   const tile = { canvas: c, scale: 1 / PX };
   tileCache.set(key, tile);
@@ -269,7 +261,7 @@ export class Renderer {
     g.save(); g.translate(0, 0.75);
     for (const [p, sh] of shown) { g.fillStyle = tones(p.color).dark; g.fill(sh.path); }
     g.restore();
-    for (const [p, sh] of shown) { g.fillStyle = this.fill(patternTile(p.pattern, p.color, p.flag), p.color); g.fill(sh.path); }
+    for (const [p, sh] of shown) this.land(p, sh);
 
     this.flashes = this.flashes.filter((f) => {
       f.t += dt; const k = 1 - f.t / f.life; if (k <= 0) return false;
@@ -285,6 +277,18 @@ export class Renderer {
     for (const p of live) if (p.ix > cam.x - hw - 4 && p.ix < cam.x + hw + 4 && p.iy > cam.y - hh - 4 && p.iy < cam.y + hh + 4) this.head(e, p, p === me);
 
     this.effects(dt);
+  }
+
+  /** Oberseite eines Gebiets. Beim Muster „flag“ ist die ganze Insel eine einzige Flagge, die mitwächst. */
+  land(p, sh) {
+    const { g } = this;
+    g.fillStyle = this.fill(patternTile(p.pattern, p.color), p.color); g.fill(sh.path);
+    if (p.pattern !== 'flag') return;
+    const w = sh.x1 - sh.x0, h = sh.y1 - sh.y0, ratio = Math.min(1.9, Math.max(1, w / h)); // passt sich der Form an, damit die Flagge möglichst ganz zu sehen ist
+    const H = Math.max(h, w / ratio), W = H * ratio;
+    const f = flagCanvas(p.flag, H * this.cam.scale * this.dpr);
+    if (!f) return; // lädt noch: solange einfarbig
+    g.save(); g.clip(sh.path); g.drawImage(f, sh.x0 + (w - W) / 2, sh.y0 + (h - H) / 2, W, H); g.restore();
   }
 
   floor(e) {
@@ -426,14 +430,14 @@ export function preview(canvas, look, kind = '') {
   const setup = (units) => { const s = W / units; g.setTransform(s, 0, 0, s, W / 2, H / 2); Object.assign(r, { g, cam: { scale: s }, dpr: 1, fills: new WeakMap() }); };
   const rain = (n, w, h) => { for (let i = 0; i < n; i++) { g.save(); g.translate((((i * 0.7549 + 0.3) % 1) - 0.5) * w, (((i * 0.5698 + 0.2) % 1) - 0.5) * h); g.rotate(((i * 1.7) % 1.2) - 0.6); g.fillStyle = FX[look.fx][i & 3]; bitShape(g, look.fx, 0.65 + ((i * 0.43) % 0.5)); g.restore(); } };
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = FLOOR; g.fillRect(0, 0, W, H);
-  if (kind === 'pattern') { setup(11); g.fillStyle = r.fill(patternTile(look.pattern, look.color, look.flag), look.color); g.fillRect(-20, -20, 40, 40); return; }
+  if (kind === 'pattern') { setup(11); g.fillStyle = r.fill(patternTile(look.pattern, look.color), look.color); g.fillRect(-20, -20, 40, 40); return; }
   if (kind === 'line') { setup(13); r.trail({ ...look, path: wave(-9, 9, 0, 1.3), ix: 9, iy: 1.3 * Math.sin(9 * 0.7) }); return; }
   if (kind === 'fx') { setup(9); rain(9, 8, 6); return; }
   const p = { ...look, name: '', angle: 0, bornAt: -9, ix: 0, iy: 0 };
   if (kind === 'hat') { setup(8.6); g.translate(0, 1.25); r.head({ time: 0 }, p, true); return; }
   setup(21); g.translate(-0.5, 0.6);
   g.beginPath(); g.ellipse(-8, 6.75, 11, 7.5, 0, 0, 7); g.fillStyle = tones(look.color).dark; g.fill();
-  g.beginPath(); g.ellipse(-8, 6, 11, 7.5, 0, 0, 7); g.fillStyle = r.fill(patternTile(look.pattern, look.color, look.flag), look.color); g.fill();
+  const isle = new Path2D(); isle.ellipse(-8, 6, 11, 7.5, 0, 0, 7); r.land(look, { path: isle, x0: -19, y0: -1.5, x1: 3, y1: 13.5 });
   p.ix = 7; p.iy = -1.6; p.path = [-5, 1]; for (let i = 1; i <= 40; i++) p.path.push(-5 + i * 0.3, 1 - 5.2 * Math.sin((i / 40) * Math.PI * 0.82)); p.path.push(7, -1.6);
   r.trail(p); if (look.fx) { g.save(); g.translate(8, 5.2); rain(8, 8, 5); g.restore(); }
   p.angle = 0.7; r.head({ time: 0 }, p, true);

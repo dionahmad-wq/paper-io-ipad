@@ -58,14 +58,12 @@ const cases = {
   async 'Joystick, Rand, Pause, Game Over, Neustart'() {
     const { page: p, touch, shot, get, state } = await open({ data: PROFILE, settings: { level: 'easy', bots: 5, islands: true } });
     await p.tap('#play'); await state('play'); await get(() => { const { me, engine: e } = __t(); e.clearTrail(me); e.spawn(me, { x: 90, y: 90 }); }); // weg vom Rand
-    await touch('touchStart', 300, 600); await touch('touchMove', 380, 600); await p.waitForTimeout(500);
-    assert.ok(Math.abs(await get(() => __t().me.angle)) < 0.05, 'nach rechts');
-    await touch('touchMove', 300, 520); await p.waitForTimeout(500); // Mitte ist nachgewandert
-    const a = await get(() => __t().me.angle); assert.ok(a < -1.5 && a > -3, 'nach oben links: ' + a);
+    await touch('touchStart', 300, 600); await touch('touchMove', 380, 600); await p.waitForFunction(() => Math.abs(__t().me.angle) < 0.05, null, { timeout: 8000 }); // nach rechts
+    await touch('touchMove', 300, 520); await p.waitForFunction(() => __t().me.angle < -1.5 && __t().me.angle > -3, null, { timeout: 8000 }); // nach oben links, Mitte ist nachgewandert
     await touch('touchEnd');
     // Rand: künstlich vor die rechte Wand setzen und dagegenlenken
     await get(() => { const { me, engine: e } = __t(); e.clearTrail(me); e.spawn(me, { x: e.w - 12, y: 60 }); });
-    await p.keyboard.down('ArrowRight'); await p.waitForTimeout(1600); await shot('rand');
+    await p.keyboard.down('ArrowRight'); await p.waitForFunction(() => __t().me.x === __t().engine.w - 0.5, null, { timeout: 8000 }); await p.waitForTimeout(500); await shot('rand');
     assert.deepEqual(await get(() => [__t().me.alive, __t().me.wall, __t().me.x === __t().engine.w - 0.5]), [true, true, true]);
     await p.keyboard.up('ArrowRight');
     await p.tap('[data-act=quit]'); await state('pause'); assert.match(await p.textContent('#zTitle'), /verlassen/);
