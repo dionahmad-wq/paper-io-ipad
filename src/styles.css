@@ -130,6 +130,27 @@ input[type=checkbox]:checked::after { transform: translateX(20px); }
 .start { display: grid; gap: 16px; justify-items: center; pointer-events: auto; }
 #online { min-height: 52px; }
 
+.more { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+#shop { min-height: 52px; display: flex; align-items: center; gap: 6px; position: relative; }
+#shop svg { margin-left: 4px; }
+#shop i { position: absolute; right: -3px; top: -3px; width: 16px; height: 16px; border-radius: 50%; background: #e0304a; border: 3px solid #fff; }
+.purse { display: flex; align-items: center; gap: 6px; font-size: 21px; color: var(--ink) !important; font-variant-numeric: tabular-nums; }
+#hPreview { width: 100%; aspect-ratio: 29/22; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--line); display: block; }
+#hName { font-size: 20px; margin-top: 4px; }
+#hHint { min-height: 38px; }
+.btn:disabled { opacity: .5; }
+.btn.gift { background: #ffc931; color: #1c2340; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; }
+.btn.gift:disabled { background: var(--fill); }
+.btn.gift:disabled svg { display: none; }
+.goods { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.goods button { font-size: 15px; font-weight: 700; padding: 8px 8px 10px; background: var(--fill); }
+.goods canvas { width: 100%; aspect-ratio: 220/164; border-radius: 10px; display: block; }
+.price { display: flex; align-items: center; gap: 5px; min-height: 22px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.price svg { width: 18px; height: 18px; }
+.goods .on .price { color: #14794a; }
+.coins small { display: block; font-size: 14px; }
+.coins b { color: var(--ink); font-size: 18px; }
+
 /* ---------- HUD ---------- */
 .score small { display: block; font-size: 14px; font-weight: 650; color: var(--muted); margin-top: 3px; }
 #hud > * { position: absolute; }

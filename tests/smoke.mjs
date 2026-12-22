@@ -57,7 +57,7 @@ const cases = {
   },
   async 'Joystick, Rand, Pause, Game Over, Neustart'() {
     const { page: p, touch, shot, get, state } = await open({ data: PROFILE, settings: { level: 'easy', bots: 5, islands: true } });
-    await p.tap('#play'); await state('play');
+    await p.tap('#play'); await state('play'); await get(() => { const { me, engine: e } = __t(); e.clearTrail(me); e.spawn(me, { x: 90, y: 90 }); }); // weg vom Rand
     await touch('touchStart', 300, 600); await touch('touchMove', 380, 600); await p.waitForTimeout(500);
     assert.ok(Math.abs(await get(() => __t().me.angle)) < 0.05, 'nach rechts');
     await touch('touchMove', 300, 520); await p.waitForTimeout(500); // Mitte ist nachgewandert
@@ -76,6 +76,19 @@ const cases = {
     assert.match(await p.textContent('#oReason'), /eigene Spur/); assert.deepEqual(await overflow(p, '#dlgOver button'), []);
     await p.tap('[data-act=again]'); await state('play'); await p.tap('[data-act=pause]'); await p.tap('#dlgPause [data-act=lobby]'); await state('lobby');
     assert.equal(await get(() => JSON.parse(localStorage['paper-io-ipad:v1']).best.games), 2);
+  },
+  async 'Shop: verdienen, kaufen, anlegen, behalten'() {
+    const { page: p, shot, get, state } = await open({ data: { ...PROFILE, coins: 460 } });
+    const coins = () => get(() => JSON.parse(localStorage['paper-io-ipad:v1']).coins), pick = (k) => p.tap(`[data-i="${k}"]`);
+    await p.tap('#shop'); await p.waitForSelector('#hGrid button'); await p.tap('#hGift'); assert.equal(await coins(), 510); assert.ok(await p.isDisabled('#hGift'));
+    await pick('hat:halo'); assert.ok(await p.isDisabled('#hAction')); assert.match(await p.textContent('#hHint'), /fehlen noch 190/);
+    await pick('hat:wizard'); await p.tap('#hAction'); assert.equal(await coins(), 60); assert.equal(await p.textContent('#hAction'), 'Ablegen');
+    assert.equal(await get(() => __t().me.hat), 'wizard', 'sofort in der Vorschau'); await p.waitForTimeout(400); await shot('shop-huete');
+    for (const k of ['pattern', 'line', 'fx']) { await p.tap(`#segShop [data-k=${k}]`); await p.tap('#hGrid button:nth-child(3)'); await p.waitForTimeout(150); await shot('shop-' + k); }
+    assert.deepEqual(await overflow(p, '#dlgShop button:not(#hGrid button)'), []);
+    await p.tap('#dlgShop [data-close]'); await p.reload(); await p.waitForFunction(() => window.__t); assert.equal(await get(() => __t().me.hat), 'wizard');
+    await p.tap('#play'); await state('play'); await get(() => { const { me, engine: e } = __t(); me.kills = 4; e.kill(me, me, 'self'); });
+    await state('over'); assert.match(await p.textContent('#oCoins'), /^\+2\d Münzen/); assert.ok(await coins() >= 80); await p.waitForTimeout(400); await shot('muenzen');
   },
   async 'Zeit-Modus endet mit Platzierung (1024×690)'() {
     const { page: p, shot, state } = await open({ w: 1024, h: 690, round: 4, data: PROFILE, settings: { mode: 'time', bots: 10 } });

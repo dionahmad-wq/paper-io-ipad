@@ -11,6 +11,7 @@
  *   hunt    schneidet eine fremde Spur
  */
 import { angleDiff, HEAD_R } from './engine.js';
+import { ITEMS } from './shop.js';
 
 export const LEVELS = {
   easy: { name: 'Entspannt', think: 0.26, turn: 5, loop: [7, 15], sight: 0, hunt: 0, caution: 1.9, look: 11, slip: 0.05, rest: 1.1 },
@@ -25,6 +26,8 @@ const BOT_FLAGS = ['kurdistan', 'ps', 'de', 'tr', 'fr', 'it', 'es', 'br', 'jp', 
   'ar', 'ng', 'za', 'au', 'sy', 'iq', 'lb', 'ir', 'xk', 'ba', 'hr', 'r-ca-qc', 'gb-sct', 'gb-wls', 'x-bayern', 'es-pv', 'x-amazigh', 'r-wiphala', 'x-pirate', 'x-peace', 'eu'];
 const BOT_PATTERNS = ['solid', 'solid', 'stripes', 'dots', 'checks', 'zigzag', 'waves', 'flag'];
 
+const BOT_HATS = ITEMS.filter((i) => i.kind === 'hat').map((i) => i.id);
+
 const pickOut = (list, rng) => list.splice((rng() * list.length) | 0, 1)[0];
 
 /** Stellt unterscheidbare Gegner zusammen: keine doppelten Namen, Flaggen oder Farben. */
@@ -34,6 +37,7 @@ export function makeBots(count, colors, avoid, rng = Math.random) {
   const cols = colors.filter((c) => c !== avoid.color);
   return Array.from({ length: count }, () => ({
     name: pickOut(names, rng), flag: pickOut(flags, rng), color: pickOut(cols, rng), pattern: BOT_PATTERNS[(rng() * BOT_PATTERNS.length) | 0],
+    hat: rng() < 0.35 ? BOT_HATS[(rng() * BOT_HATS.length) | 0] : '',
   }));
 }
 

@@ -54,11 +54,18 @@ Danach am Rechner <http://localhost:8080> öffnen.
 - Die Verbindung läuft per WebRTC direkt zwischen den Geräten. Zum Verbinden dient der kostenlose öffentliche Dienst von [PeerJS](https://peerjs.com) (ohne Verfügbarkeitsgarantie). Mitspieler können gegenseitig ihre IP-Adresse sehen.
 - Manche Schul-, Firmen- und Mobilfunknetze blockieren solche Verbindungen. Dann hilft dasselbe WLAN oder ein Hotspot.
 
+## Münzen und Shop
+
+- Eine Runde bringt 1 Münze je Prozent Fläche, 5 je Kill, 10 für die Krone, 50 für einen Sieg im Zeit-Modus und 200 für 100 %. „Ruhig“ zählt nur die Fläche.
+- Dazu kommen 100 Münzen zum Start und täglich 50 als Geschenk.
+- Im Shop gibt es Muster, Hüte, Spuren und Kill-Effekte. Sie ändern nur das Aussehen und sind auch online für alle sichtbar.
+- Echtes Geld spielt keine Rolle. Münzen und Käufe liegen nur auf dem Gerät.
+
 ## Modi
 
 | Modus | Ablauf |
 | --- | --- |
-| Klassisch | Ein Leben, kein Zeitlimit. Ab 98 % ist die Arena gewonnen. |
+| Klassisch | Ein Leben, kein Zeitlimit. Mit 100 % ist die Arena gewonnen (ab 98 % fällt der letzte Rest von selbst zu). |
 | Zeit | 3 Minuten, die größte Fläche gewinnt. Ausscheiden beendet die Runde. |
 | Ruhig | Langsamer, Gegner jagen dich nicht, Fehler bringen dich nur zurück zur Basis. Zählt nicht für Rekorde, nur für die Spielzeit. |
 
@@ -86,6 +93,7 @@ Steuerungsart und Lenkempfindlichkeit lassen sich in der Lobby (Regler-Symbol) u
 | `src/flags.js` | Flaggen-Registry mit eingebetteten SVGs (generiert) |
 | `src/ui.js` | Onboarding, Lobby, Dialoge, HUD |
 | `src/input.js` | Touch- und Tastatursteuerung |
+| `src/shop.js` | Katalog, Münzen, Tagesgeschenk |
 | `src/net.js` | Online-Räume: Host rechnet, Gäste empfangen |
 | `src/audio.js`, `src/storage.js` | Web-Audio-Klänge, `localStorage` |
 | `src/main.js` | Zustände und Hauptschleife |

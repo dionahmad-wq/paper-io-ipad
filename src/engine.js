@@ -5,8 +5,9 @@
  * auf einem Raster. 1 Welteinheit = 1 Zelle, Zelle (x, y) deckt [x, x+1) × [y, y+1) ab.
  */
 
-export const GRID_W = 280; // 7:5, liegt zwischen iPad 4:3 und iPad Pro 11" (~1,43:1)
-export const GRID_H = 200;
+export const GRID_W = 224; // 7:5, liegt zwischen iPad 4:3 und iPad Pro 11" (~1,43:1)
+export const GRID_H = 160;
+export const WIN_SHARE = 0.98; // ab hier fallen die letzten, kaum sichtbaren Reste von selbst zu
 export const HEAD_R = 1.5;
 export const TRAIL_W = 2.3;
 
@@ -35,6 +36,7 @@ export class Player {
     this.flag = profile.flag;
     this.color = profile.color;
     this.pattern = profile.pattern;
+    this.hat = profile.hat || ''; this.line = profile.line || ''; this.fx = profile.fx || ''; // nur Aussehen, siehe shop.js
     this.human = !!profile.human;
     this.turn = 7.5; // Drehrate in rad/s
     this.speedMul = 1;
@@ -488,6 +490,15 @@ export class Engine {
   // ------------------------------------------------------------------ Eliminierung
 
   /** Nur vormerken: Schneiden sich zwei im selben Schritt gegenseitig, scheiden beide aus. */
+  /** Arena erobert: Der Rest geht an `p`, danach gehören ihm exakt 100 %. */
+  conquer(p) {
+    this.clearTrail(p);
+    for (let c = 0; c < this.n; c++) this.claim(c, p);
+    for (const q of this.players) if (q && q !== p && q.alive) this.kill(q, p, 'swallow');
+    this.resolve();
+    this.updateLeader();
+  }
+
   kill(victim, by, reason) {
     if (!victim.alive || this.pending.some((k) => k.victim === victim)) return;
     this.pending.push({ victim, by, reason });

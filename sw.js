@@ -6,9 +6,9 @@
  * unverändert). Eine neue Version braucht eine neue Nummer in CACHE und VERSION (src/storage.js); offene
  * Fenster laden sich nach der Installation einmal neu.
  */
-const CACHE = 'paper-io-ipad-7';
+const CACHE = 'paper-io-ipad-8';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-512.png', 'vendor/peerjs.min.js',
-  ...['styles.css', ...['flags', 'engine', 'ai', 'renderer', 'input', 'audio', 'storage', 'net', 'ui', 'main'].map((n) => n + '.js')].map((n) => 'src/' + n)];
+  ...['styles.css', ...['flags', 'engine', 'ai', 'renderer', 'input', 'audio', 'storage', 'shop', 'net', 'ui', 'main'].map((n) => n + '.js')].map((n) => 'src/' + n)];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   const old = (await caches.keys()).filter((k) => k.startsWith('paper-io-ipad-') && k !== CACHE);

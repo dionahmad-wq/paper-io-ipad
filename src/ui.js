@@ -4,8 +4,9 @@
  */
 import { FLAGS, REGIONS, findFlags, flagUrl, getFlag, hasFlag, preloadFlag } from './flags.js';
 import { LEVELS } from './ai.js';
-import { COLORS, PATTERNS, patternTile, tones } from './renderer.js';
+import { COLORS, PATTERNS, patternTile, preview, tones } from './renderer.js';
 import { VERSION, store, save } from './storage.js';
+import { GIFT, ITEMS, KINDS, buy, fallback, giftReady, takeGift } from './shop.js';
 import { play, setSound } from './audio.js';
 import { cleanCode, validCode } from './net.js';
 
@@ -139,7 +140,7 @@ export function refreshLobby() {
   for (const x of document.querySelectorAll('[data-bots]')) x.disabled = s.bots + +x.dataset.bots < 5 || s.bots + +x.dataset.bots > 10;
   $('bShare').textContent = pct(b.share); $('bKills').textContent = b.kills; $('bCrowns').textContent = b.crowns; $('bTime').textContent = longTime(b.seconds);
   for (const x of $('colors').children) x.setAttribute('aria-pressed', x.dataset.c === s.color);
-  drawPatterns(); syncToggles();
+  drawPatterns(); syncToggles(); syncCoins();
 }
 
 function syncToggles() {
@@ -164,7 +165,7 @@ export function init() {
   $('patterns').onclick = (e) => { const b = e.target.closest('button'); if (b) { play('tap'); set('pattern')(b.dataset.k); } };
   for (const b of document.querySelectorAll('[data-bots]')) b.onclick = () => { play('tap'); set('bots')(s.bots + +b.dataset.bots); };
   for (const i of document.querySelectorAll('[data-set]')) i.onchange = () => { s[i.dataset.set] = i.checked; save(); syncToggles(); play('tap'); };
-  initProfile();
+  initProfile(); initShop();
   $('editProfile').onclick = () => { play('tap'); openProfile(); };
   $('sVersion').textContent = `Version ${VERSION}`;
   // Holt garantiert den neuesten Stand; Profil und Bestwerte liegen in localStorage und bleiben erhalten
@@ -200,6 +201,55 @@ export function init() {
     else if (a === 'again') on.start(); else on[a]();
   });
   refreshLobby();
+}
+
+// ------------------------------------------------------------------ Shop
+
+let kind = 'hat', chosen = null; // angetippter Artikel; null = nur anschauen, was man trägt
+const look = (extra = {}) => ({ ...store.settings, flag: store.profile?.flag || 'de', ...extra });
+const wearing = (i) => store.settings[i.kind] === i.id, owns = (i) => store.owned.includes(i.key);
+
+function syncCoins() {
+  for (const n of document.querySelectorAll('[data-coins]')) n.textContent = store.coins.toLocaleString('de-DE');
+  $('giftDot').hidden = !giftReady(store);
+}
+
+function syncShop(note = '') {
+  syncCoins();
+  for (const b of $('hGrid').children) {
+    const i = ITEMS.find((x) => x.key === b.dataset.i), tag = b.lastElementChild;
+    b.setAttribute('aria-pressed', i === chosen); b.classList.toggle('on', wearing(i));
+    tag.innerHTML = wearing(i) ? 'Angelegt' : owns(i) ? 'Gekauft' : `<svg><use href="#i-coin"/></svg>${i.price}`;
+  }
+  preview($('hPreview'), look(chosen ? { [chosen.kind]: chosen.id } : {}));
+  const a = $('hAction'), i = chosen, missing = i && !owns(i) ? i.price - store.coins : 0;
+  a.hidden = !i; a.disabled = missing > 0;
+  $('hName').textContent = i ? i.name : 'Dein Look';
+  if (i) a.textContent = wearing(i) ? 'Ablegen' : owns(i) ? 'Anlegen' : `Kaufen für ${i.price}`;
+  $('hHint').textContent = note || (missing > 0 ? `Dir fehlen noch ${missing} Münzen.` : i ? '' : 'Tippe auf etwas, um es anzuprobieren. Münzen bekommst du für Fläche, Kills, Krone und Siege.');
+  const ready = giftReady(store);
+  $('hGift').disabled = !ready; $('hGift').lastElementChild.textContent = ready ? `Tagesgeschenk: +${GIFT}` : 'Morgen gibt es wieder was';
+}
+
+function drawGoods() {
+  const list = ITEMS.filter((i) => i.kind === kind);
+  $('hGrid').innerHTML = list.map((i) => `<button type="button" data-i="${i.key}"><canvas width="220" height="164"></canvas>${i.name}<span class="price"></span></button>`).join('');
+  $('hGrid').scrollTop = 0;
+  list.forEach((i, n) => preview($('hGrid').children[n].firstElementChild, look({ [kind]: i.id }), kind));
+  syncShop();
+}
+
+function initShop() {
+  const wear = (i, id) => { store.settings[i.kind] = id; save(); refreshLobby(); on.changed(i.kind); };
+  segment($('segShop'), KINDS.map(([k, n]) => [k, n]), () => kind, (k) => { kind = k; chosen = null; drawGoods(); });
+  $('shop').onclick = () => { play('tap'); chosen = null; open('dlgShop'); preloadFlag(look().flag).then(drawGoods); };
+  $('hGrid').onclick = (e) => { const b = e.target.closest('button'); if (b) { play('tap'); chosen = ITEMS.find((i) => i.key === b.dataset.i); syncShop(); } };
+  $('hAction').onclick = () => {
+    const i = chosen;
+    if (!owns(i)) { if (!buy(store, i)) return; play('coin'); wear(i, i.id); syncShop('Gekauft und gleich angelegt!'); return; }
+    play('tap'); wear(i, wearing(i) ? fallback(i.kind) : i.id); syncShop();
+  };
+  $('hGift').onclick = () => { if (takeGift(store)) { save(); play('coin'); syncShop(`+${GIFT} Münzen! Komm morgen wieder.`); } };
 }
 
 // ------------------------------------------------------------------ Online-Dialog
@@ -271,6 +321,7 @@ export function overDialog(r) {
   $('oShare').textContent = pct(r.share); $('oRecord').hidden = !r.record;
   $('oKills').textContent = r.kills; $('oTime').textContent = clock(r.seconds); $('oRank').textContent = `${r.bestRank}.`;
   $('oCrown').textContent = r.crown >= 1 ? `Krone getragen: ${clock(r.crown)}${r.crowned ? '' : ' (zählt ab 0:05)'}` : 'Diesmal keine Krone';
+  $('oCoins').textContent = `+${r.coins} ${r.coins === 1 ? 'Münze' : 'Münzen'}`; $('oWhy').textContent = `Du hast jetzt ${store.coins.toLocaleString('de-DE')}. Ausgeben kannst du sie im Shop.`;
   $('oCrown').parentElement.classList.toggle('none', r.crown < 1);
   open('dlgOver');
 }

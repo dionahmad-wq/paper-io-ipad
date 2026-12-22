@@ -28,6 +28,7 @@
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-crown" viewBox="0 0 24 24"><path fill="#ffc931" stroke="#a86a00" stroke-width="1.6" d="M5 19L3.5 8l5 4L12 5l3.5 7 5-4L19 19z"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#ffc931" stroke="#a86a00" stroke-width="1.8"/><circle cx="12" cy="12" r="5" fill="#ffe28a" stroke="#c98a0a" stroke-width="1.4"/></symbol>
   <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></symbol>
 </defs></svg>
 
@@ -53,7 +54,7 @@
 
   <div class="center">
     <h1>Paper<b>.io</b></h1>
-    <div class="start"><button id="play">Spielen</button><button id="online" class="btn glass">Online mit Freunden</button></div>
+    <div class="start"><button id="play">Spielen</button><div class="more"><button id="shop" class="btn glass">Shop<svg><use href="#i-coin"/></svg><b data-coins></b><i id="giftDot" hidden></i></button><button id="online" class="btn glass">Online mit Freunden</button></div></div>
   </div>
 
   <section class="glass side right scroll" aria-label="Spieleinstellungen">
@@ -151,6 +152,21 @@
   </section>
 </div></div>
 
+<div class="veil" id="dlgShop" hidden><div class="sheet wide shop" role="dialog" aria-modal="true" aria-labelledby="hTitle">
+  <div class="pLeft">
+    <div class="row"><h2 id="hTitle">Shop</h2><p class="purse"><svg><use href="#i-coin"/></svg><b data-coins></b></p></div>
+    <canvas id="hPreview" width="580" height="440" aria-hidden="true"></canvas>
+    <h3 id="hName"></h3>
+    <button class="btn main" id="hAction"></button>
+    <p class="hint" id="hHint" role="status"></p>
+    <div class="actions stack"><button class="btn gift" id="hGift"><svg><use href="#i-coin"/></svg><span></span></button><button class="btn soft" data-close>Fertig</button></div>
+  </div>
+  <div class="pRight">
+    <div class="seg" id="segShop"></div>
+    <div class="flags goods scroll" id="hGrid"></div>
+  </div>
+</div></div>
+
 <div class="veil" id="dlgPause" hidden><div class="sheet small" role="dialog" aria-modal="true" aria-labelledby="zTitle">
   <h2 id="zTitle"></h2><p id="zText"></p>
   <div class="stack"><button class="btn main" data-act="resume">Weiterspielen</button><button class="btn soft" data-act="settings">Einstellungen</button><button class="btn soft" data-act="lobby">Zur Lobby</button></div>
@@ -161,6 +177,7 @@
   <div class="result"><strong id="oShare"></strong><span id="oRecord">Neuer Rekord</span></div>
   <dl class="stats three"><div><dt>Kills</dt><dd id="oKills"></dd></div><div><dt>Dauer</dt><dd id="oTime"></dd></div><div><dt>Bester Platz</dt><dd id="oRank"></dd></div></dl>
   <p class="crown"><svg><use href="#i-crown"/></svg><span id="oCrown"></span></p>
+  <p class="crown coins"><svg><use href="#i-coin"/></svg><span><b id="oCoins"></b><small id="oWhy"></small></span></p>
   <div class="actions"><button class="btn main" data-act="again">Nochmal spielen</button><button class="btn soft" data-act="lobby">Zur Lobby</button></div>
 </div></div>
 

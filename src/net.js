@@ -13,8 +13,9 @@
 import { Engine, Player } from './engine.js';
 import { hasFlag } from './flags.js';
 import { COLORS, PATTERNS } from './renderer.js';
+import { isItem } from './shop.js';
 
-const PREFIX = 'paper-io-ipad-v1-', ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CODE_LEN = 5;
+const PREFIX = 'paper-io-ipad-v2-', ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CODE_LEN = 5;
 export const MAX_HUMANS = 8, SLOTS = 10;
 const SEND_EVERY = 1 / 20, DELAY = 0.12, HOST_TIMEOUT = 20000, STALL = 2500;
 const REASONS = ['self', 'cut', 'head', 'swallow', 'left', 'win'];
@@ -28,7 +29,8 @@ function cleanProfile(p) {
   const name = String(p.name || '').replace(/[^\p{L}\p{M}\p{N} ._\-]/gu, '').trim();
   return {
     name: [...name].slice(0, 14).join('') || 'Gast', flag: hasFlag(p.flag) ? p.flag : 'un',
-    color: COLORS.includes(p.color) ? p.color : COLORS[0], pattern: PATTERNS.some(([k]) => k === p.pattern) ? p.pattern : 'solid',
+    color: COLORS.includes(p.color) ? p.color : COLORS[0], pattern: PATTERNS.some(([k]) => k === p.pattern) || isItem('pattern', p.pattern) ? p.pattern : 'solid',
+    hat: isItem('hat', p.hat) ? p.hat : '', line: isItem('line', p.line) ? p.line : '', fx: isItem('fx', p.fx) ? p.fx : '',
     sens: ['soft', 'normal', 'quick'].includes(p.sens) ? p.sens : 'normal', human: !!p.human,
   };
 }
@@ -130,7 +132,7 @@ export class Host {
     else if (ev.type === 'kill') this.events.push(['k', ev.victim.id, ev.by ? ev.by.id : 0, REASONS.indexOf(ev.reason), ev.share, ev.heir ? 1 : 0, ev.x, ev.y]);
   }
 
-  roster() { return this.engine.players.filter((p) => p && !p.gone).map((p) => [p.id, { name: p.name, flag: p.flag, color: p.color, pattern: p.pattern, human: p.human }, p.kills]); }
+  roster() { return this.engine.players.filter((p) => p && !p.gone).map((p) => [p.id, { name: p.name, flag: p.flag, color: p.color, pattern: p.pattern, hat: p.hat, line: p.line, fx: p.fx, human: p.human }, p.kills]); }
 
   flush() {
     const e = this.engine;
@@ -222,7 +224,7 @@ export class Guest {
       let p = e.players[id];
       while (e.players.length < id) e.players.push(null);
       if (!p) p = e.players[id] = new Player(id, pr);
-      p.name = pr.name; p.flag = pr.flag; p.color = pr.color; p.pattern = pr.pattern; p.human = pr.human; p.kills = kills | 0;
+      p.name = pr.name; p.flag = pr.flag; p.color = pr.color; p.pattern = pr.pattern; p.hat = pr.hat; p.line = pr.line; p.fx = pr.fx; p.human = pr.human; p.kills = kills | 0;
     }
   }
 

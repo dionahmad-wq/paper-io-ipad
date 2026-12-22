@@ -1,8 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Engine } from '../src/engine.js';
+import { Engine, WIN_SHARE } from '../src/engine.js';
 import { Bot, makeBots } from '../src/ai.js';
+import { ITEMS, buy, giftReady, reward, takeGift } from '../src/shop.js';
 import fs from 'node:fs';
+
+test('Münzen, Kauf und Tagesgeschenk', () => {
+  const s = { coins: 100, owned: [], giftDay: '' }, [cheap] = ITEMS.filter((i) => i.price <= 100), dear = ITEMS.find((i) => i.price > 100);
+  assert.equal(new Set(ITEMS.map((i) => i.key)).size, ITEMS.length);
+  assert.equal(buy(s, dear), false); assert.equal(s.coins, 100);
+  assert.ok(buy(s, cheap)); assert.equal(s.coins, 100 - cheap.price); s.coins = 999; assert.equal(buy(s, cheap), false, 'nicht doppelt'); assert.equal(s.coins, 999);
+  assert.ok(takeGift(s)); assert.equal(s.coins, 1049); assert.ok(!giftReady(s) && !takeGift(s)); assert.equal(s.coins, 1049);
+  assert.equal(reward({ peak: 0.129, kills: 3, crowned: true }, true), 37); assert.equal(reward({ peak: 0.129, kills: 3, crowned: true, bonus: 200 }, false), 12);
+});
 
 test('Versionsnummer in sw.js und storage.js stimmt überein', () => {
   const read = (f, re) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').match(re)[1];
@@ -135,6 +145,16 @@ test('Niemand startet im Gebiet eines Menschen', () => {
   for (const q of e.players) if (q && q !== me) q.alive = false; // Testfiguren aus dem Weg
   w.respawnAt = 0.01; for (let i = 0; i < 3; i++) e.step(1 / 60);
   assert.ok(w.alive, 'nutzt die erste passende Lücke');
+});
+
+test('100 % sind erreichbar: einmal am Rand entlang, letzte Reste fallen zu', () => {
+  const e = new Engine({ rng: seeded(5) }), me = add(e, 8, 8, { human: true });
+  drive(e, me, [[e.w - 1, 1], [e.w - 1, e.h - 1], [1, e.h - 1], [1, 20], [8, 9], [1, 9], [1, 1], [12, 1], [9, 8]]);
+  assert.ok(e.share(me) >= WIN_SHARE, 'Runde am Rand reicht: ' + e.share(me));
+  for (let y = 60; y < 71; y++) for (let x = 100; x < 111; x++) { const c = y * e.w + x; e.owner[c] = 0; me.cells--; }
+  const b = add(e, 105, 65); assert.ok(b.alive && e.share(me) < 1);
+  e.conquer(me);
+  assert.equal(e.share(me), 1); assert.equal(count(e, me), e.n); assert.ok(me.alive && !b.alive); assert.equal(e.leader, me);
 });
 
 test('Große Zeitschritte überspringen keine Spur', () => {

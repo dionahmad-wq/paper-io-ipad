@@ -30,6 +30,7 @@ const SOUNDS = {
   kill: () => { rustle(0.3, 1400, 0.7); tone(300, 900, 0.2, { type: 'square', vol: 0.16 }); tone(880, 1320, 0.18, { at: 0.1, vol: 0.34 }); },
   death: () => { rustle(0.5, 700, 0.9); tone(420, 70, 0.55, { type: 'sawtooth', vol: 0.24 }); },
   crown: () => [659, 831, 988, 1319].forEach((f, i) => tone(f, f, 0.2, { at: i * 0.07, vol: 0.3 })),
+  coin: () => { tone(988, 992, 0.08, { type: 'square', vol: 0.14 }); tone(1319, 1325, 0.24, { type: 'square', at: 0.08, vol: 0.14 }); },
   tick: () => tone(880, 860, 0.06, { type: 'square', vol: 0.12 }),
   win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.34, { at: i * 0.1, vol: 0.34 })),
 };

@@ -89,6 +89,31 @@ export function traceCells(inside, w, h) {
 const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const roundRect = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
 
+function starPath(g, r, n = 5, inner = 0.45) { g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = (i * Math.PI) / n - Math.PI / 2, k = i & 1 ? r * inner : r; g.lineTo(Math.cos(a) * k, Math.sin(a) * k); } g.closePath(); }
+function heartPath(g, r) { g.beginPath(); g.moveTo(0, r * 0.9); g.bezierCurveTo(-r * 1.5, -r * 0.1, -r * 0.8, -r * 1.15, 0, -r * 0.4); g.bezierCurveTo(r * 0.8, -r * 1.15, r * 1.5, -r * 0.1, 0, r * 0.9); g.closePath(); }
+
+const FX = { stars: ['#ffc931', '#ffe28a', '#ffffff', '#ff9f1c'], hearts: ['#ff4d79', '#ff8fab', '#e11d5a', '#ffc2d1'], coins: ['#ffc931', '#f2a900', '#ffe28a', '#ffc931'] };
+function bitShape(g, shape, s) {
+  if (shape === 'stars') starPath(g, s * 0.85); else if (shape === 'hearts') heartPath(g, s * 0.75); else { g.beginPath(); g.arc(0, 0, s * 0.62, 0, 7); }
+  g.fill();
+  if (shape === 'coins') { g.strokeStyle = '#a86a00'; g.lineWidth = s * 0.16; g.stroke(); }
+}
+
+/** Hüte in Kopfgrößen: (0, 0) ist die Oberkante des Kopfes, 1 = halbe Kopfbreite. `line` zieht die dunkle Kontur. */
+const poly = (g, ...p) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); };
+const paint = (g, col) => { g.stroke(); g.fillStyle = col; g.fill(); };
+const HAT_ART = {
+  cap(g) { roundRect(g, 0.1, -0.2, 1.25, 0.28, 0.13); paint(g, '#b3202c'); g.beginPath(); g.moveTo(-0.78, 0.08); g.arc(0, 0, 0.78, Math.PI, 0); g.lineTo(0.78, 0.08); g.closePath(); paint(g, '#e8404d'); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -0.8, 0.1, 0, 7); g.fill(); },
+  party(g) { poly(g, -0.62, 0.08, 0.62, 0.08, 0, -1.4); paint(g, '#2fc4b2'); g.save(); g.clip(); g.fillStyle = '#ffd23f'; for (const y of [-0.12, -0.62, -1.12]) { g.save(); g.translate(0, y); g.rotate(-0.3); g.fillRect(-1, -0.12, 2, 0.22); g.restore(); } g.restore(); g.beginPath(); g.arc(0, -1.4, 0.22, 0, 7); paint(g, '#ff5a8a'); },
+  cat(g) { for (const m of [-1, 1]) { poly(g, m * 0.95, 0.35, m * 0.88, -0.78, m * 0.12, 0); paint(g, '#4b4f66'); poly(g, m * 0.8, 0.1, m * 0.77, -0.45, m * 0.38, 0); g.fillStyle = '#ff9db5'; g.fill(); } },
+  top(g) { roundRect(g, -0.62, -1.3, 1.24, 1.3, 0.1); paint(g, '#2c3150'); g.fillStyle = '#e8404d'; g.fillRect(-0.62, -0.42, 1.24, 0.24); roundRect(g, -1.02, -0.16, 2.04, 0.26, 0.13); paint(g, '#2c3150'); },
+  phones(g) { g.save(); g.lineWidth = 0.34; g.beginPath(); g.arc(0, 0.72, 1.13, Math.PI, 0); g.stroke(); g.lineWidth = 0.18; g.strokeStyle = '#f4f6fb'; g.stroke(); g.restore(); for (const m of [-1, 1]) { roundRect(g, m * 1.13 - 0.24, 0.48, 0.48, 0.86, 0.2); paint(g, '#7a5cff'); } },
+  cowboy(g) { g.beginPath(); g.moveTo(-0.6, 0); g.quadraticCurveTo(-0.62, -1.15, -0.25, -0.98); g.quadraticCurveTo(0, -0.78, 0.25, -0.98); g.quadraticCurveTo(0.62, -1.15, 0.6, 0); g.closePath(); paint(g, '#a8693a'); g.fillStyle = '#5e3518'; g.fillRect(-0.6, -0.36, 1.2, 0.2); g.beginPath(); g.moveTo(-1.35, -0.3); g.quadraticCurveTo(-0.8, 0.02, 0, -0.04); g.quadraticCurveTo(0.8, 0.02, 1.35, -0.3); g.quadraticCurveTo(0.9, 0.26, 0, 0.24); g.quadraticCurveTo(-0.9, 0.26, -1.35, -0.3); g.closePath(); paint(g, '#c17f4a'); },
+  viking(g) { for (const m of [-1, 1]) { g.beginPath(); g.moveTo(m * 0.62, -0.42); g.quadraticCurveTo(m * 1.35, -0.4, m * 1.25, -1.15); g.quadraticCurveTo(m * 1.8, -0.2, m * 0.72, 0); g.closePath(); paint(g, '#fff4d8'); } g.beginPath(); g.moveTo(-0.84, 0.05); g.arc(0, -0.02, 0.84, Math.PI, 0); g.lineTo(0.84, 0.05); g.closePath(); paint(g, '#9aa5bd'); g.fillStyle = '#d9a441'; g.fillRect(-0.84, -0.16, 1.68, 0.24); g.fillRect(-0.12, -0.85, 0.24, 0.8); },
+  wizard(g) { g.beginPath(); g.moveTo(-0.7, 0); g.quadraticCurveTo(-0.25, -0.9, 0.2, -1.65); g.quadraticCurveTo(0.42, -1.5, 0.7, -1.2); g.quadraticCurveTo(0.35, -1.15, 0.7, 0); g.closePath(); paint(g, '#5b3fc4'); g.fillStyle = '#ffd23f'; for (const [x, y, r] of [[-0.02, -0.62, 0.24], [0.32, -0.3, 0.12]]) { g.save(); g.translate(x, y); starPath(g, r); g.fill(); g.restore(); } g.beginPath(); g.ellipse(0, 0.02, 1.15, 0.2, 0, 0, 7); paint(g, '#4a31a8'); },
+  halo(g) { g.save(); g.beginPath(); g.ellipse(0, -0.45, 0.82, 0.26, 0, 0, 7); g.lineWidth = 0.34; g.strokeStyle = '#d99a00'; g.stroke(); g.lineWidth = 0.18; g.strokeStyle = '#ffe680'; g.stroke(); g.restore(); },
+};
+
 const PX = 24; // Kachelpixel pro Welteinheit
 const tileCache = new Map();
 /** Musterkachel; null, solange die Flagge noch lädt (dann wird einfarbig gezeichnet). */
@@ -105,6 +130,18 @@ export function patternTile(pattern, color, flag) {
   if (pattern === 'checks') { g.fillRect(0, 0, W / 2, H / 2); g.fillRect(W / 2, H / 2, W / 2, H / 2); }
   if (pattern === 'zigzag') { g.lineWidth = H * 0.16; g.lineJoin = 'miter'; for (const y of [0.25, 0.75]) { g.beginPath(); for (let i = -1; i <= 5; i++) g.lineTo((i * W) / 4, (y + (i & 1 ? 0.12 : -0.12)) * H); g.stroke(); } }
   if (pattern === 'waves') { g.lineWidth = H * 0.13; for (const y of [0.25, 0.75]) { g.beginPath(); for (let i = -4; i <= 100; i += 2) g.lineTo((i / 96) * W, (y + 0.1 * Math.sin((i / 96) * Math.PI * 4)) * H); g.stroke(); } }
+  if (pattern === 'bricks') { g.lineWidth = W * 0.035; for (let r = 0; r < 4; r++) { const y = (r * H) / 4; g.strokeRect(-5, y, W + 10, H / 4); for (const x of r & 1 ? [0, 0.5, 1] : [0.25, 0.75]) { g.beginPath(); g.moveTo(x * W, y); g.lineTo(x * W, y + H / 4); g.stroke(); } } }
+  if (pattern === 'stars' || pattern === 'hearts') for (const [x, y, a] of [[0.27, 0.27, -0.2], [0.75, 0.75, 0.2]]) { g.save(); g.translate(x * W, y * H); g.rotate(a); (pattern === 'stars' ? starPath : heartPath)(g, W * 0.19); g.fill(); g.restore(); }
+  if (pattern === 'camo') for (const [col, list] of [[mix(color, INK, 0.24), [[0.2, 0.25, 0.2, 0.11], [0.36, 0.34, 0.13, 0.12], [0.72, 0.8, 0.17, 0.1], [0.6, 0.7, 0.1, 0.12]]], [mix(color, '#ffffff', 0.24), [[0.74, 0.27, 0.17, 0.1], [0.62, 0.36, 0.11, 0.1], [0.24, 0.72, 0.15, 0.12], [0.35, 0.82, 0.12, 0.08]]]]) { g.fillStyle = col; for (const [x, y, a, b] of list) { g.beginPath(); g.ellipse(x * W, y * H, a * W, b * H, 0.4, 0, 7); g.fill(); } }
+  if (pattern === 'gems') for (const [x, y] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) [0.34, 0.14, -0.05, -0.2].forEach((k, i) => { // vier Facetten je Stein
+    const a = (i * Math.PI) / 2 + Math.PI, R = W * 0.25, cx = x * W, cy = y * H;
+    g.fillStyle = mix(color, k > 0 ? '#ffffff' : INK, Math.abs(k)); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.lineTo(cx + Math.cos(a + Math.PI / 2) * R, cy + Math.sin(a + Math.PI / 2) * R); g.fill(); });
+  if (pattern === 'galaxy') {
+    g.fillStyle = mix(color, '#120c33', 0.42); g.fillRect(0, 0, W, H);
+    for (const [x, y, r, col] of [[0.3, 0.35, 0.29, color], [0.68, 0.66, 0.3, mix(color, '#ff7ae0', 0.35)]]) { const n = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, r * W); n.addColorStop(0, col); n.addColorStop(1, col + '00'); g.fillStyle = n; g.fillRect(0, 0, W, H); }
+    g.fillStyle = '#fff'; for (const [x, y, r] of [[0.12, 0.16, 2.6], [0.42, 0.1, 1.7], [0.8, 0.2, 3.4], [0.56, 0.42, 1.8], [0.2, 0.62, 3], [0.9, 0.52, 1.6], [0.4, 0.86, 2.4], [0.76, 0.9, 1.8]]) { g.beginPath(); g.arc(x * W, y * H, r, 0, 7); g.fill(); }
+    g.translate(0.8 * W, 0.2 * H); starPath(g, 9, 4, 0.25); g.fill();
+  }
   if (pattern === 'flag') {
     const f = flagCanvas(flag, 128);
     if (!f) return null;
@@ -167,12 +204,12 @@ export class Renderer {
   }
 
   /** Papierschnipsel: kleine rotierende Rechtecke in den Tönen des Spielers. */
-  burst(x, y, color, n, spread = 1, force = 16) {
-    const t = tones(color), cols = [t.main, t.dark, t.trail, '#ffffff'];
+  burst(x, y, color, n, spread = 1, force = 16, shape = '') {
+    const t = tones(color), cols = FX[shape] || [t.main, t.dark, t.trail, '#ffffff'];
     for (let i = 0; i < n && this.bits.length < 420; i++) {
       const a = Math.random() * 6.283, v = force * (0.25 + Math.random());
       this.bits.push({ x: x + (Math.random() - 0.5) * spread, y: y + (Math.random() - 0.5) * spread, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - 0.5) * 14,
-        s: 0.4 + Math.random() * 0.75, t: 0, life: 0.6 + Math.random() * 0.7, c: cols[i & 3] });
+        s: (0.4 + Math.random() * 0.75) * (FX[shape] ? 1.5 : 1), shape, t: 0, life: 0.6 + Math.random() * 0.7, c: cols[i & 3] });
     }
   }
 
@@ -267,6 +304,29 @@ export class Renderer {
     g.lineJoin = g.lineCap = 'round';
     g.lineWidth = TRAIL_W; g.strokeStyle = c.main; g.globalAlpha = 0.9; g.stroke();
     g.lineWidth = TRAIL_W - 0.7; g.strokeStyle = c.trail; g.globalAlpha = 1; g.stroke();
+    if (!p.line) return;
+    if (p.line === 'rainbow') { // kurze Stücke mit wanderndem Farbton; die Außenlinie bleibt in der Spielerfarbe
+      g.lineWidth = TRAIL_W - 0.7;
+      const n = 16;
+      for (let i = 0; i < t.length - 2; i += n) {
+        g.beginPath(); g.moveTo(t[i], t[i + 1]);
+        for (let j = i + 2; j <= i + n && j < t.length - 2; j += 2) g.lineTo(t[j], t[j + 1]);
+        if (i + n >= t.length - 2) g.lineTo(p.ix, p.iy);
+        g.strokeStyle = `hsl(${((i / n) * 24) % 360} 95% 62%)`; g.stroke();
+      }
+      return;
+    }
+    if (p.line === 'neon') { g.lineWidth = TRAIL_W + 1.5; g.strokeStyle = c.main; g.globalAlpha = 0.25; g.stroke(); g.globalAlpha = 1; g.lineWidth = 0.55; g.strokeStyle = '#fff'; g.stroke(); return; }
+    if (p.line === 'pearls') { g.setLineDash([0, 2]); g.lineWidth = 1.15; g.strokeStyle = '#fff'; }
+    else if (p.line === 'dash') { g.lineCap = 'butt'; g.lineWidth = TRAIL_W - 0.7; g.strokeStyle = c.dark; g.stroke(); g.setLineDash([1.6, 1.3]); g.lineWidth = 0.4; g.strokeStyle = '#fff'; }
+    else { g.lineCap = 'butt'; g.lineWidth = TRAIL_W - 0.7; g.strokeStyle = '#fff'; g.stroke(); g.setLineDash([1.2, 1.2]); g.strokeStyle = c.main; }
+    g.stroke(); g.setLineDash([]);
+  }
+
+  hat(id, r) {
+    const { g } = this;
+    if (!HAT_ART[id]) return;
+    g.save(); g.translate(0, -0.1 - r * 0.92); g.scale(r, r); g.lineWidth = 0.2; g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = INK; HAT_ART[id](g); g.restore();
   }
 
   head(e, p, mine) {
@@ -280,7 +340,7 @@ export class Renderer {
     const b = flagBadge(p.flag, r * 1.5 * cam.scale * this.dpr);
     g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -0.1, r * 0.77, 0, 7); g.fill();
     if (b) g.drawImage(b, -r * 0.69, -0.1 - r * 0.69, r * 1.38, r * 1.38);
-    if (e.leader === p) this.crown(0, -r * 1.12, r * 1.05, p.flag);
+    if (e.leader === p) this.crown(0, -r * 1.12, r * 1.05, p.flag); else this.hat(p.hat, r);
     g.restore();
     const px = 13 / cam.scale;
     g.font = `700 ${px}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -311,7 +371,7 @@ export class Renderer {
       b.t += dt; if (b.t >= b.life) return false;
       b.vx *= drag; b.vy *= drag; b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt;
       g.globalAlpha = Math.min(1, (1 - b.t / b.life) * 2); g.fillStyle = b.c;
-      g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.fillRect(-b.s / 2, (-b.s / 2) * Math.cos(b.r * 1.7), b.s, b.s * Math.cos(b.r * 1.7)); g.restore(); return true;
+      g.save(); g.translate(b.x, b.y); g.rotate(b.shape ? b.r * 0.3 : b.r); if (b.shape) bitShape(g, b.shape, b.s); else g.fillRect(-b.s / 2, (-b.s / 2) * Math.cos(b.r * 1.7), b.s, b.s * Math.cos(b.r * 1.7)); g.restore(); return true;
     });
     this.texts = this.texts.filter((o) => {
       o.t += dt / 1.1; if (o.t >= 1) return false;
@@ -348,3 +408,26 @@ export class Renderer {
     g.lineWidth = 3; g.strokeStyle = 'rgba(28,35,64,.4)'; g.strokeRect((this.cam.x - hw) * k, (this.cam.y - hh) * k, hw * 2 * k, hh * 2 * k);
   }
 }
+
+/**
+ * Vorschaubild für den Shop, mit denselben Zeichenroutinen wie im Spiel.
+ * @param kind '' = ganze Figur, sonst nur das Teil dieser Art (Kachel)
+ */
+export function preview(canvas, look, kind = '') {
+  const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height, r = Object.create(Renderer.prototype);
+  const setup = (units) => { const s = W / units; g.setTransform(s, 0, 0, s, W / 2, H / 2); Object.assign(r, { g, cam: { scale: s }, dpr: 1, fills: new WeakMap() }); };
+  const rain = (n, w, h) => { for (let i = 0; i < n; i++) { g.save(); g.translate((((i * 0.7549 + 0.3) % 1) - 0.5) * w, (((i * 0.5698 + 0.2) % 1) - 0.5) * h); g.rotate(((i * 1.7) % 1.2) - 0.6); g.fillStyle = FX[look.fx][i & 3]; bitShape(g, look.fx, 0.65 + ((i * 0.43) % 0.5)); g.restore(); } };
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = FLOOR; g.fillRect(0, 0, W, H);
+  if (kind === 'pattern') { setup(11); g.fillStyle = r.fill(patternTile(look.pattern, look.color, look.flag), look.color); g.fillRect(-20, -20, 40, 40); return; }
+  if (kind === 'line') { setup(13); r.trail({ ...look, path: wave(-9, 9, 0, 1.3), ix: 9, iy: 1.3 * Math.sin(9 * 0.7) }); return; }
+  if (kind === 'fx') { setup(9); rain(9, 8, 6); return; }
+  const p = { ...look, name: '', angle: 0, bornAt: -9, ix: 0, iy: 0 };
+  if (kind === 'hat') { setup(8.6); g.translate(0, 1.25); r.head({ time: 0 }, p, true); return; }
+  setup(21); g.translate(-0.5, 0.6);
+  g.beginPath(); g.ellipse(-8, 6.75, 11, 7.5, 0, 0, 7); g.fillStyle = tones(look.color).dark; g.fill();
+  g.beginPath(); g.ellipse(-8, 6, 11, 7.5, 0, 0, 7); g.fillStyle = r.fill(patternTile(look.pattern, look.color, look.flag), look.color); g.fill();
+  p.ix = 7; p.iy = -1.6; p.path = [-5, 1]; for (let i = 1; i <= 40; i++) p.path.push(-5 + i * 0.3, 1 - 5.2 * Math.sin((i / 40) * Math.PI * 0.82)); p.path.push(7, -1.6);
+  r.trail(p); if (look.fx) { g.save(); g.translate(8, 5.2); rain(8, 8, 5); g.restore(); }
+  p.angle = 0.7; r.head({ time: 0 }, p, true);
+}
+const wave = (x0, x1, y, a) => { const out = []; for (let x = x0; x <= x1; x += 0.25) out.push(x, y + a * Math.sin(x * 0.7)); return out; };

@@ -5,13 +5,14 @@
  * wird bei jedem requestAnimationFrame (60 oder 120 Hz) mit Interpolation zwischen den letzten beiden
  * Zuständen. Das Spieltempo ist damit unabhängig von der Bildrate.
  */
-import { Engine } from './engine.js';
+import { Engine, WIN_SHARE } from './engine.js';
 import { Bot, makeBots } from './ai.js';
 import { COLORS, Renderer, tones } from './renderer.js';
 import { Input } from './input.js';
 import { preloadFlag } from './flags.js';
 import { play, unlock } from './audio.js';
 import { save, store } from './storage.js';
+import { WIN_ARENA, WIN_TIME, reward } from './shop.js';
 import { Guest, Host, SLOTS, cleanCode, netError, validCode } from './net.js';
 import * as ui from './ui.js';
 
@@ -25,7 +26,7 @@ let state = 'lobby', engine, me, bots = [], acc = 0, last = 0, hudAt = 0, overAt
 let net = null; // Host | Guest | null (allein)
 const mode = () => (net ? 'classic' : store.settings.mode); // online gibt es genau eine Spielart: Endlos-Arena
 
-const profile = () => ({ name: store.profile?.name || 'Du', flag: store.profile?.flag || 'de', color: store.settings.color, pattern: store.settings.pattern });
+const profile = () => ({ name: store.profile?.name || 'Du', flag: store.profile?.flag || 'de', color: store.settings.color, pattern: store.settings.pattern, hat: store.settings.hat, line: store.settings.line, fx: store.settings.fx });
 
 /** Baut eine Arena auf. In der Lobby steuert ein Bot die eigene Figur: das ist die Live-Vorschau. */
 function build(preview) {
@@ -85,6 +86,7 @@ function finish() {
   r.record = ranked && r.peak > b.share + 0.0005 && b.games > 0;
   b.seconds += r.seconds; b.games++;
   if (ranked) { b.share = Math.max(b.share, r.peak); b.kills = Math.max(b.kills, r.kills); if (r.crowned) b.crowns++; }
+  r.coins = reward(r, ranked); store.coins += r.coins;
   save();
   return r;
 }
@@ -190,13 +192,13 @@ function handle(ev) {
     if (net?.role === 'host' && ev.reason === 'left') ev.victim.gone = true;
     const { victim: v, by } = ev, c = v.color;
     renderer.addFlash(engine, ev.cells, tones(c).main, ev.heir ? 1.1 : 0.7); // Beute blendet von alter zu neuer Farbe über
-    renderer.burst(ev.x, ev.y, c, near(ev.x, ev.y) ? 44 : 10, 2, 24); renderer.ring(ev.x, ev.y, tones(c).trail, 10);
+    renderer.burst(ev.x, ev.y, c, near(ev.x, ev.y) ? 44 : 10, 2, 24, (by !== v && by?.fx) || ''); renderer.ring(ev.x, ev.y, tones(c).trail, 10);
     for (let i = 0; i < ev.path.length; i += 14) renderer.burst(ev.path[i], ev.path[i + 1], c, 1, 1, 6);
     if (!v.human && ev.reason !== 'left' && !(net?.role === 'guest' && net.engine)) v.respawnAt = engine.time + 2.5 + Math.random() * 2;
     if (!live) return;
     const crash = ev.reason === 'head';
     if (ev.reason === 'left') { if (v.human) ui.feed([v, 'ist gegangen']); return; }
-    if (ev.reason === 'win') { ui.feed([v, 'hat die Arena erobert!'], v === me); if (v === me) { play('win'); gameOver('Arena erobert!', 'Die ganze Arena gehört dir.', 1.4, ev.share); } return; }
+    if (ev.reason === 'win') { ui.feed([v, 'hat die Arena erobert!'], v === me); if (v === me && run) { play('win'); run.bonus = WIN_ARENA; run.peak = 1; gameOver('Arena erobert!', 'Die ganze Arena gehört dir.', 1.4, ev.share); } return; }
     if (v === me) {
       ui.feed([by === v ? 'Eigene Spur berührt' : by, ...(by === v ? [] : [' → ', v])]);
       play('death'); renderer.kick(1);
@@ -221,7 +223,7 @@ function tick() {
   }
   engine.step(STEP);
   for (const ev of engine.drain()) { if (net?.engine) net.event(ev); handle(ev); }
-  if (net?.engine) for (const p of engine.ranking()) if (engine.share(p) >= 0.98) engine.kill(p, null, 'win');
+  if (net?.engine) for (const p of engine.ranking()) if (p.alive && engine.share(p) >= WIN_SHARE) { if (p.human) engine.conquer(p); engine.kill(p, null, 'win'); }
   track(STEP);
 }
 
@@ -233,13 +235,16 @@ function track(dt) {
   if (engine.leader === me) run.crown += dt;
   if (engine.time - run.t0 > 3) run.bestRank = Math.min(run.bestRank, 1 + engine.players.filter((p) => p && p.alive && p.cells > me.cells).length);
   if (net) return;
-  if (share >= 0.98) { play('win'); gameOver('Arena erobert!', 'Die ganze Arena gehört dir.', 1.4, share); }
+  if (share >= WIN_SHARE) {
+    engine.conquer(me); run.peak = 1; run.bonus = WIN_ARENA; ui.hud(engine, me, null, engine.time - run.t0);
+    play('win'); gameOver('Arena erobert!', '100 %! Die ganze Arena gehört dir.', 1.4, 1); return;
+  }
   if (mode() === 'time') {
     const left = ROUND - engine.time;
     if (left <= 5 && Math.ceil(left) !== Math.ceil(left + STEP)) play('tick');
     if (left <= 0) {
       const place = engine.ranking().indexOf(me) + 1;
-      play(place === 1 ? 'win' : 'crown');
+      play(place === 1 ? 'win' : 'crown'); if (place === 1) run.bonus = WIN_TIME;
       gameOver(place === 1 ? 'Gewonnen!' : 'Zeit abgelaufen', place === 1 ? 'Du hast die größte Fläche der Arena.' : `Du belegst Platz ${place}.`, 0.8, share);
     }
   }
