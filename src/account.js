@@ -15,7 +15,7 @@ export const available = () => isSecureContext && !!window.PublicKeyCredential &
 export const dirty = () => !!store.account && store.account.saved !== exportSave();
 
 class AccountError extends Error {}
-const UNSUPPORTED = 'Dieses Gerät kann im Passkey keinen Spielstand speichern. Nötig sind iPadOS 17 oder neuer und der iCloud-Schlüsselbund.';
+const UNSUPPORTED = 'Dieses Gerät kann im Passkey keinen Spielstand speichern. Auf iPhone und iPad braucht es dafür iOS 17 oder neuer und den iCloud-Schlüsselbund.';
 export function errorText(e) {
   if (e instanceof AccountError) return e.message;
   if (e?.name === 'NotAllowedError' || e?.name === 'AbortError') return 'Abgebrochen. Es wurde nichts geändert.';

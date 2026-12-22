@@ -1,5 +1,5 @@
 /**
- * Browser-Smoke-Test im iPad-Format. Szenarien laufen parallel in getrennten Kontexten.
+ * Browser-Smoke-Test für iPad und Handy. Szenarien laufen parallel in getrennten Kontexten.
  *   node tests/smoke.mjs [Ordner für Screenshots]
  */
 import http from 'node:http';
@@ -22,8 +22,8 @@ const browser = await chromium.launch();
 const errors = [];
 const PROFILE = { profile: { name: 'Dilan', flag: 'kurdistan' }, hinted: true };
 
-async function open({ w = 1180, h = 820, round, data, settings } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, locale: 'de-DE', serviceWorkers: 'block' });
+async function open({ w = 1180, h = 820, dpr = 1, round, data, settings } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true, locale: 'de-DE', serviceWorkers: 'block' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.stack)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   // Nur im Test: innerer Zustand lesbar, Rundenzeit verkürzbar
@@ -57,7 +57,7 @@ const cases = {
   },
   async 'Joystick, Rand, Pause, Game Over, Neustart'() {
     const { page: p, touch, shot, get, state } = await open({ data: PROFILE, settings: { level: 'easy', bots: 5, islands: true } });
-    await p.tap('#play'); await state('play'); await get(() => { const { me, engine: e } = __t(); e.clearTrail(me); e.spawn(me, { x: 90, y: 90 }); }); // weg vom Rand
+    await p.tap('#play'); await state('play'); await get(() => { const { me, engine: e } = __t(); e.clearTrail(me); e.spawn(me, { x: 90, y: 90 }); const kill = e.kill; e.kill = function (p, ...r) { return p === me ? undefined : kill.call(this, p, ...r); }; }); // weg vom Rand; Bots können das Testboot beim Lenken nicht versenken
     await touch('touchStart', 300, 600); await touch('touchMove', 380, 600); await p.waitForFunction(() => Math.abs(__t().me.angle) < 0.05, null, { timeout: 8000 }); // nach rechts
     await touch('touchMove', 300, 520); await p.waitForFunction(() => __t().me.angle < -1.5 && __t().me.angle > -3, null, { timeout: 8000 }); // nach oben links, Mitte ist nachgewandert
     await touch('touchEnd');
@@ -69,7 +69,7 @@ const cases = {
     await p.tap('[data-act=quit]'); await state('pause'); assert.match(await p.textContent('#zTitle'), /verlassen/);
     const t0 = await get(() => __t().engine.time); await p.waitForTimeout(300); assert.equal(await get(() => __t().engine.time), t0);
     await p.tap('[data-act=resume]'); await state('play');
-    await get(() => { const { me, engine: e } = __t(); e.kill(me, me, 'self'); });
+    await get(() => { const { me, engine: e } = __t(); delete e.kill; e.kill(me, me, 'self'); });
     await state('over'); await p.waitForTimeout(400); await shot('gameover');
     assert.match(await p.textContent('#oReason'), /eigene Spur/); assert.deepEqual(await overflow(p, '#dlgOver button'), []);
     await p.tap('[data-act=again]'); await state('play'); await p.tap('[data-act=pause]'); await p.tap('#dlgPause [data-act=lobby]'); await state('lobby');
@@ -145,9 +145,24 @@ const cases = {
     await get(() => { const g = document.getElementById('game'), o = { bubbles: true, pointerType: 'touch', pointerId: 77 }; g.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: 500, clientY: 700 })); g.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: 420, clientY: 700 })); });
     await p.waitForTimeout(200); await heading(0); await pen('touchmove', 300, 650); await heading(Math.PI / 2); await pen('touchend', 300, 650);
   },
-  async 'Hochformat zeigt Dreh-Hinweis'() {
-    const { page: p, shot } = await open({ w: 820, h: 1180, data: PROFILE }); assert.ok(await vis(p, '#portrait')); await shot('hochformat');
-    await p.setViewportSize({ width: 1180, height: 820 }); await p.waitForTimeout(200); assert.ok(!(await vis(p, '#portrait')));
+  async 'Handy und Hochformat: Lobby, Dialoge, Spiel, Drehen'() {
+    const bad = [], same = (x, t) => { if (x.length) bad.push(t + ' ' + x.join(' | ')); }, inside = (p, sels) => p.evaluate((ss) => ss.filter((s) => { const e = document.querySelector(s), r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return !(r.width && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && e.contains(document.elementFromPoint(x, y))); }), sels);
+    const sideways = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent && !e.closest('.chips') && e.id !== 'shop').filter((e) => { const r = e.getBoundingClientRect(), c = e.closest('.side,.sheet')?.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || (c && r.right > c.right + 1) || e.scrollWidth > e.clientWidth + 2; }).map((e) => e.outerHTML.slice(0, 90)), sel);
+    await Promise.all([[390, 664], [360, 640], [320, 568], [430, 932], [820, 1180], [744, 1133], [844, 390], [667, 331], [640, 360], [932, 430]].map(async ([w, h]) => {
+      const n = `${w}x${h}`, { page: p, shot, state, touch, get } = await open({ w, h, data: { ...PROFILE, coins: 500 }, settings: { mode: 'calm', level: 'easy', bots: 10 } }), ok = async (d, sels, all) => { same(await inside(p, sels), `${n} ${d}: nicht erreichbar`); same(await sideways(p, all), `${n} ${d}: zu breit`); await shot(`h-${n}-${d}`); };
+      await ok('lobby', ['#play', '#online', '#shop', '.tools [data-act=sound]', '.tools [data-act=settings]'], '#lobby button');
+      if (w < 700 && h > w) { await touch('touchStart', w / 2, h / 2); await touch('touchMove', w / 2, h / 2 - 60); await touch('touchMove', w / 2, 20); await touch('touchEnd'); await p.waitForFunction(() => { const l = document.getElementById('lobby'); return l.scrollTop > 30 || l.scrollHeight <= l.clientHeight + 1; }, null, { timeout: 4000 }); await shot(`h-${n}-lobby2`); }
+      for (const [b, d, need] of [['#shop', 'Shop', ['#dlgShop [data-close]', '#hAction']], ['#online', 'Online', ['#nCreate', '#nJoin button']], ['#editProfile', 'Profile', ['#pSave', '#pName']], ['.tools [data-act=settings]', 'Settings', ['#dlgSettings [data-close]']]]) {
+        await p.locator(b).scrollIntoViewIfNeeded(); await p.tap(b); await p.waitForTimeout(400); if (d === 'Shop') { await p.tap('#hGrid button'); await p.waitForTimeout(100); } await ok(d, need, `#dlg${d} button`); await p.evaluate((x) => { document.getElementById('dlg' + x).hidden = true; }, d);
+      }
+      await p.tap('#play'); await state('play'); await p.waitForFunction(() => document.querySelectorAll('#board li').length === 5); await ok('spiel', ['[data-act=pause]', '[data-act=quit]', '.score', '#board'].slice(0, 2), '#hud button');
+      const hit = await get(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), a = r('.score'), b = r('#board'), c = r('.hudBtns'), m = r('#mini'), x = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom; return [x(a, b), x(a, c), x(b, m), x(b, c), a.left < 0]; }); if (hit.some(Boolean)) bad.push(`${n}: Anzeigen überdecken sich ${hit}`);
+      await p.setViewportSize({ width: h, height: w }); await p.waitForFunction(() => __t().renderer.cw === innerWidth); assert.equal(await get(() => __t().state), 'play', 'Drehen unterbricht nicht'); await p.setViewportSize({ width: w, height: h });
+      await get(() => { const { me, engine: e } = __t(); e.kill(me, me, 'self'); }); await p.waitForTimeout(200);
+      await p.tap('[data-act=quit]'); await p.waitForTimeout(300); await ok('pause', ['[data-act=resume]'], '#dlgPause button'); await p.evaluate(() => { document.getElementById('dlgPause').hidden = true; document.getElementById('dlgOver').hidden = false; }); await p.waitForTimeout(300); await ok('ende', ['[data-act=again]'], '#dlgOver .actions button');
+      await p.context().close();
+    }));
+    assert.deepEqual(bad, []);
   },
   async 'Volle Partie mit 10 Bots, Krone, Leistung'() {
     const { page: p, shot, get, state } = await open({ data: PROFILE, settings: { mode: 'calm', level: 'hard', bots: 10, color: '#ff5a5f', pattern: 'flag' } });
@@ -162,6 +177,8 @@ const cases = {
   },
 };
 let bad = 0;
-await Promise.all(Object.entries(cases).map(async ([n, f]) => { try { await f(); console.log('ok     ' + n); } catch (e) { bad++; console.log('FEHLER ' + n + '\n' + e.stack); } }));
+const HEAVY = 'Handy und Hochformat: Lobby, Dialoge, Spiel, Drehen'; // zehn Bildgrößen: läuft allein, sonst bremst es die übrigen aus
+const run = (list) => Promise.all(list.map(async ([n, f]) => { try { await f(); console.log('ok     ' + n); } catch (e) { bad++; console.log('FEHLER ' + n + '\n' + e.stack); } }));
+await run(Object.entries(cases).filter(([n]) => n !== HEAVY)); await run([[HEAVY, cases[HEAVY]]]);
 if (errors.length) { bad++; console.log('Konsolenfehler:', [...new Set(errors)]); }
 await browser.close(); server.close(); process.exit(bad ? 1 : 0);

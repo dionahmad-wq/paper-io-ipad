@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Wimpelo</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="description" content="Wimpelo: Erobere das Meer unter deiner Flagge, allein oder mit Freunden. Für das iPad im Querformat.">
+<meta name="description" content="Wimpelo: Erobere das Meer unter deiner Flagge, allein oder mit Freunden. Für Handy, iPad und Computer.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -29,14 +29,13 @@
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-crown" viewBox="0 0 24 24"><path fill="#ffc931" stroke="#a86a00" stroke-width="1.6" d="M5 19L3.5 8l5 4L12 5l3.5 7 5-4L19 19z"/></symbol>
   <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#ffc931" stroke="#a86a00" stroke-width="1.8"/><circle cx="12" cy="12" r="5" fill="#ffe28a" stroke="#c98a0a" stroke-width="1.4"/></symbol>
-  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></symbol>
 </defs></svg>
 
 <canvas id="game" aria-label="Spielfeld"></canvas>
 <div id="stick" aria-hidden="true"><i></i></div>
 
 <!-- Lobby -->
-<main id="lobby">
+<main id="lobby" class="scroll">
   <section class="glass side left scroll" aria-label="Profil und Bestwerte">
     <div class="me">
       <img id="lobbyFlag" class="flag" alt="">
@@ -134,7 +133,7 @@
 <div class="veil" id="dlgOnline" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nTitle">
   <h2 id="nTitle">Online mit Freunden</h2>
   <section data-n="menu">
-    <p>Bis zu 8 Personen spielen in einer Arena, jede auf dem eigenen Gerät. Bots füllen freie Plätze.</p>
+    <p>Bis zu 8 Personen spielen in einer Arena, jede auf dem eigenen Gerät. Du entscheidest, ob Bots mitspielen und wie viele.</p>
     <button class="btn main" id="nCreate">Raum erstellen</button>
     <form id="nJoin" novalidate><label for="nCode">Oder einem Raum beitreten</label>
       <div class="field"><input id="nCode" maxlength="5" placeholder="Raumcode" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-describedby="nErr"><button class="btn soft">Beitreten</button></div></form>
@@ -148,6 +147,11 @@
     <strong class="code" id="nShow"></strong>
     <button class="btn soft" id="nShare">Link teilen</button>
     <p id="nCount" role="status"></p>
+    <div class="toggles">
+      <label><span>Bots spielen mit<small id="nBotHint"></small></span><input type="checkbox" role="switch" data-set="netFill"></label>
+      <div class="row" id="nBotRow"><h3 id="nBotLabel">Anzahl Bots</h3>
+        <div class="stepper"><button data-netbots="-1" aria-label="Weniger Bots">−</button><output id="nBots" aria-labelledby="nBotLabel"></output><button data-netbots="1" aria-label="Mehr Bots">+</button></div></div>
+    </div>
     <button class="btn main" id="nStart">Arena starten</button>
     <p class="hint">Nachzügler können jederzeit einsteigen. Lass das Spiel auf diesem Gerät geöffnet, sonst hält es für alle an.</p>
     <button class="btn soft" data-act="lobby">Raum schließen</button>
@@ -201,7 +205,6 @@
   <div class="actions"><button class="btn main" id="adGo"></button><button class="btn soft" id="adSkip">Abbrechen</button></div>
 </div></div>
 
-<div id="portrait" role="alert"><svg><use href="#i-rotate"/></svg><h2>Bitte drehe dein iPad</h2><p>Wimpelo wird im Querformat gespielt.</p></div>
 <noscript>Für dieses Spiel muss JavaScript aktiviert sein.</noscript>
 <script type="module" src="src/main.js"></script>
 </body>

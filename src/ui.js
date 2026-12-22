@@ -149,6 +149,9 @@ function syncToggles() {
   for (const i of document.querySelectorAll('[data-set]')) i.checked = s[i.dataset.set];
   for (const u of document.querySelectorAll('[data-act=sound] use')) u.setAttribute('href', s.sound ? '#i-sound' : '#i-mute');
   for (const u of document.querySelectorAll('[data-act=sound]')) u.setAttribute('aria-pressed', s.sound);
+  $('nBots').textContent = s.netBots; $('nBotRow').hidden = !s.netFill;
+  $('nBotHint').textContent = s.netFill ? 'Ausschalten, um nur unter Freunden zu spielen' : 'Nur ihr spielt, ohne Bots';
+  for (const x of document.querySelectorAll('[data-netbots]')) x.disabled = s.netBots + +x.dataset.netbots < 1 || s.netBots + +x.dataset.netbots > 9;
   $('mini').hidden = !s.map; $('steerHint').textContent = steerHint();
   setSound(s.sound);
 }
@@ -165,6 +168,7 @@ export function init() {
   $('patterns').innerHTML = PATTERNS.map(([k, n]) => `<button type="button" data-k="${k}" aria-label="${n}" title="${n}"><canvas width="96" height="96"></canvas></button>`).join('');
   $('patterns').onclick = (e) => { const b = e.target.closest('button'); if (b) { play('tap'); set('pattern')(b.dataset.k); } };
   for (const b of document.querySelectorAll('[data-bots]')) b.onclick = () => { play('tap'); set('bots')(s.bots + +b.dataset.bots); };
+  for (const b of document.querySelectorAll('[data-netbots]')) b.onclick = () => { play('tap'); s.netBots += +b.dataset.netbots; save(); syncToggles(); };
   for (const i of document.querySelectorAll('[data-set]')) i.onchange = () => { s[i.dataset.set] = i.checked; save(); syncToggles(); play('tap'); };
   initProfile(); initShop(); initAccount();
   $('editProfile').onclick = () => { play('tap'); openProfile(); };

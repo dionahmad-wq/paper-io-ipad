@@ -81,8 +81,9 @@ const cases = {
     await p.reload(); await p.waitForFunction(() => window.__t); assert.equal(await p.textContent('#lobbyName'), 'Sailor.Moe_123'); assert.ok(await p.evaluate(() => 'wimpelo:v1' in JSON.parse(sessionStorage.cg) && !localStorage.length));
   },
   async 'Alle Größen und Dialoge: passend, lesbar, englisch'() {
-    for (const [w, h] of [[907, 510], [1216, 684], [1077, 606], [821, 462], [1366, 768], [1920, 1080], [1536, 864], [1280, 720], [800, 450], [1080, 607]]) {
-      const { page: p, state, shot } = await open({ w, h }), check = async (n) => assert.deepEqual(await audit(p), [], `${n} ${w}×${h}`);
+    // Hochkant scrollen die Lobby-Karten absichtlich hinter die feste Leiste mit „Spielen“
+    for (const [w, h] of [[390, 700], [844, 390], [907, 510], [1216, 684], [1077, 606], [821, 462], [1366, 768], [1920, 1080], [1536, 864], [1280, 720], [800, 450], [1080, 607]]) {
+      const { page: p, state, shot } = await open({ w, h }), check = async (n) => assert.deepEqual((await audit(p)).filter((x) => !(h > w && x.startsWith('Überlappung: glass side right'))), [], `${n} ${w}×${h}`);
       await check('Lobby');
       for (const [b, d] of [['#shop', 'Shop'], ['#online', 'Online'], ['#editProfile', 'Profile'], ['#lobby [data-act=settings]', 'Settings']]) {
         await p.click(b); await p.waitForTimeout(250); await check(d); if (w === 800) await shot('cg-' + d);

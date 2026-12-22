@@ -189,9 +189,6 @@ input[type=checkbox]:checked::after { transform: translateX(20px); }
 #stick.on { opacity: 1; }
 #stick i { position: absolute; left: 33px; top: 33px; width: 56px; height: 56px; border-radius: 50%; background: #fff; box-shadow: var(--shadow); }
 
-#portrait { display: none; position: fixed; inset: 0; z-index: 99; background: var(--me); color: var(--on-me); text-align: center; align-content: center; justify-items: center; gap: 12px; padding: 32px; }
-#portrait svg { width: 88px; height: 88px; stroke-width: 1.6; }
-@media (orientation: portrait) { #portrait { display: grid; } }
 
 /* Safari mit Tab-Leiste oder kleinere iPads */
 @media (max-height: 740px) {
@@ -199,7 +196,7 @@ input[type=checkbox]:checked::after { transform: translateX(20px); }
   .stats div { padding: 7px 11px; } .swatches button { height: 38px; } .flag.big { width: 116px; } .sheet { padding: 20px; }
 }
 @media (max-width: 1060px) { #lobby { grid-template-columns: 236px 1fr 310px; gap: 14px; } .sheet.wide { grid-template-columns: 260px 1fr; gap: 20px; } }
-@media (max-height: 520px) { .bunting { display: none; } h1 { font-size: 38px; } #play { height: 58px; font-size: 22px; } #mini { width: 112px; height: 80px; } #board li:nth-child(n+4) { display: none; } }
+@media (max-height: 520px) { .bunting { display: none; } h1 { font-size: 38px; } #play { height: 58px; font-size: 22px; } #mini { width: 112px; height: 80px; } #board li:nth-child(n+4):not(.self) { display: none; } }
 /* Sehr flache Fenster (kleines Browserfenster, Handy quer): Dialoge kompakt, damit der Schließen-Knopf ohne Scrollen da ist */
 @media (max-height: 520px) {
   .veil { padding: calc(8px + var(--st)) calc(12px + var(--sr)) calc(8px + var(--sb)) calc(12px + var(--sl)); }
@@ -207,6 +204,53 @@ input[type=checkbox]:checked::after { transform: translateX(20px); }
   .sheet .seg button { min-height: 34px; } .toggles { margin-top: 0; } .toggles label { min-height: 41px; } .chips button { min-height: 32px; } .flag.big { width: 84px; margin-top: 2px; } .pLeft { gap: 6px; }
   input:not([type=checkbox]) { height: 42px; } .search svg { top: 9px; } .result strong { font-size: 44px; } .code { font-size: 42px; padding: 6px 0 6px .14em; }
   #hPreview { width: auto; height: 124px; align-self: center; } #hName { margin-top: 0; font-size: 17px; } #hHint { min-height: 0; font-size: 13px; } .pLeft .actions { padding-top: 2px; } #dlgOnline section { gap: 8px; }
+}
+/* ---------- Hochformat: Karten untereinander, „Spielen“ bleibt unten immer sichtbar ---------- */
+@media (orientation: portrait) {
+  #lobby { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: calc(12px + var(--st)) 14px 0; pointer-events: auto; }
+  .center { display: contents; } .side { order: 2; width: min(520px, 100%); max-height: none; overflow: visible; margin: 0; flex: none; }
+  .title { flex: none; } .title h1 { font-size: 46px; } .bunting { width: 190px; }
+  .tools { left: 14px; right: 14px; top: calc(14px + var(--st)); bottom: auto; justify-content: space-between; pointer-events: none !important; } .tools button { pointer-events: auto; }
+  .start { order: 3; position: sticky; bottom: 0; flex: none; width: calc(100% + 28px); margin: auto -14px 0; padding: 14px 14px calc(12px + var(--sb)); gap: 12px; background: rgba(16, 35, 63, .94); border-radius: 24px 24px 0 0; }
+  #play { width: min(520px, 100%); height: 62px; font-size: 25px; border-radius: 20px; margin-bottom: 6px; } .more { flex-wrap: nowrap; width: min(520px, 100%); } .more .btn { flex: 1 1 auto; padding: 0 12px; justify-content: center; }
+  .sheet.wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(260px, 1fr); gap: 14px; height: min(900px, 100%); overflow-y: auto; }
+  .pLeft { display: grid; grid-template-columns: 132px minmax(0, 1fr); column-gap: 14px; align-content: start; align-items: center; overflow: visible; margin: 0; padding: 0; } .pLeft > * { grid-column: 1 / -1; } .pLeft .actions { padding-top: 0; margin-top: 0; }
+  .pLeft > .flag.big { grid-column: 1; grid-row: 3 / 6; width: 100%; margin: 0; } .pLeft > .flagName, .pLeft > label, .pLeft > .field { grid-column: 2; margin: 0; } .pLeft > .flagName { grid-row: 3; } .pLeft > label { grid-row: 4; } .pLeft > .field { grid-row: 5; }
+  .pLeft > #hPreview { grid-column: 1; grid-row: 2 / 5; } #hName, #hAction, #hHint { grid-column: 2 !important; margin: 0; } #hAction { white-space: normal; line-height: 1.15; } .pLeft .stack { grid-template-columns: 1fr 1fr; }
+  .sheet .btn.gift { white-space: normal; line-height: 1.15; }
+  #feed { top: calc(208px + var(--st)); } #tip { max-width: none; width: max-content; max-width: 88vw; bottom: calc(150px + var(--sb)); }
+}
+/* iPad hochkant: beide Karten nebeneinander */
+@media (orientation: portrait) and (min-width: 700px) {
+  #lobby { display: grid; grid-template-columns: 1fr 1.2fr; grid-template-rows: auto auto 1fr; align-items: start; padding-inline: 24px; gap: 24px 18px; } .title { grid-column: 1 / -1; } .title h1 { font-size: 84px; } .bunting { width: 330px; }
+  .side { width: 100%; } .right { grid-column: 2; } .start { grid-column: 1 / -1; width: auto; margin: 0 -24px; align-self: end; } #play { height: 76px; }
+}
+/* Handy hochkant */
+@media (orientation: portrait) and (max-width: 699px) {
+  .side { padding: 14px; gap: 8px; border-radius: 22px; } .me { margin: 0; } .left { display: grid; grid-template-columns: 1fr 1fr; } .left > .me, .left > h3, .left > .stats { grid-column: 1 / -1; } .left .btn { min-height: 46px; padding: 0 8px; font-size: 15px; }
+  .left .stats { grid-template-columns: repeat(4, 1fr); gap: 6px; } .left .stats div { padding: 7px 8px; } .left .stats dt { font-size: 12px; line-height: 1.2; } .left .stats dd { font-size: 16px; }
+  .veil { padding: calc(8px + var(--st)) 8px calc(8px + var(--sb)); } .sheet { padding: 18px; border-radius: 24px; } .flags { margin-bottom: -18px; } h2 { font-size: 22px; }
+  .pLeft { column-gap: 12px; row-gap: 7px; } .goods { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } #pIntro { font-size: 14px; } .chips { flex-wrap: nowrap; overflow-x: auto; flex: none; touch-action: pan-x; scrollbar-width: none; } .chips button { flex: none; }
+  .code { font-size: 48px; } .result strong { font-size: 52px; } .result { flex-wrap: wrap; } #dlgOver .actions .btn, #dlgProfile .actions .btn { padding: 0 14px; }
+  .score { left: 10px; top: calc(10px + var(--st)); padding: 7px 13px 9px; border-radius: 17px; } .score strong { font-size: 32px; } .score span { gap: 10px; font-size: 14px; }
+  .hudRight { right: 10px; top: calc(10px + var(--st)); flex-direction: column-reverse; align-items: flex-end; gap: 8px; } .hudBtns { grid-auto-flow: column; gap: 8px; }
+  #board { width: 176px; padding: 5px; border-radius: 14px; } #board li { grid-template-columns: 12px 20px 1fr auto; gap: 6px; font-size: 13px; padding: 3px 5px; } #board .flag { width: 20px; } #board svg { width: 14px; height: 14px; } #board li:nth-child(n+4):not(.self) { display: none; }
+  #mini { width: 112px; height: 80px; right: 10px; bottom: calc(10px + var(--sb)); } #feed div { font-size: 14px; padding: 5px 11px; }
+}
+@media (orientation: portrait) and (max-width: 375px) {
+  .score { padding: 6px 10px 8px; } .score strong { font-size: 27px; } .score span { font-size: 12px; gap: 7px; } #board { width: 150px; }
+  .more .btn { white-space: normal; line-height: 1.15; font-size: 15px; padding: 0 9px; } #shop { flex-shrink: 0; }
+}
+@media (orientation: portrait) and (max-height: 660px) { .sheet > .actions { position: sticky; bottom: -18px; background: #fff; padding-block: 8px 18px; margin-bottom: -18px; z-index: 1; } .toggles label { min-height: 46px; } }
+/* Handy quer */
+@media (orientation: landscape) and (max-height: 440px) {
+  #lobby { grid-template-columns: 190px minmax(0, 1fr) 250px; gap: 10px; padding: calc(8px + var(--st)) calc(10px + var(--sr)) calc(8px + var(--sb)) calc(10px + var(--sl)); }
+  .side { padding: 11px; gap: 6px; border-radius: 18px; } .left { margin-bottom: 54px; max-height: calc(100% - 54px); } .tools { left: calc(10px + var(--sl)); bottom: calc(8px + var(--sb)); } .side .flag { width: 48px; } .me { gap: 9px; margin: 0; } .me h2 { font-size: 17px; } .me p { font-size: 13px; } .side .btn { min-height: 40px; padding: 0 8px; font-size: 14px; flex: none; }
+  .side .seg button { font-size: 13px; padding: 0 3px; min-height: 36px; } .stats dd { font-size: 17px; } .hint { font-size: 13px; } .swatches i { width: 26px; height: 26px; } .swatches button { height: 34px; } .patterns button { height: 36px; }
+  .title h1 { font-size: 34px; } #play { padding: 0 12px; height: 54px; margin-bottom: 4px; } .start { gap: 10px; width: 100%; } .more { gap: 7px; } .more .btn { padding: 0 11px; min-height: 42px; font-size: 14px; }
+  .sheet > .actions, .pLeft > .actions { position: sticky; bottom: -14px; background: #fff; padding-block: 6px 12px; margin-bottom: -14px; z-index: 1; } .sheet.wide { grid-template-columns: 236px minmax(0, 1fr); gap: 14px; } #hPreview { height: 92px; }
+  #dlgProfile .actions .btn { padding: 0 9px; font-size: 15px; } #nStart { position: sticky; bottom: 0; }
+  .score { padding: 6px 13px 8px; top: calc(8px + var(--st)); } .score strong { font-size: 30px; } .score span { font-size: 14px; gap: 10px; } .hudRight { top: calc(8px + var(--st)); gap: 8px; } .hudBtns { gap: 8px; } #board { width: 190px; padding: 5px; } #board li { font-size: 13px; padding: 3px 5px; } #mini { bottom: calc(8px + var(--sb)); }
 }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.98); } }

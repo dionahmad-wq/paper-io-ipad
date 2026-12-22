@@ -22,7 +22,6 @@ const STEP = 1 / 60, ROUND = 180, CROWN_MIN = 5;
 const $ = (id) => document.getElementById(id);
 const renderer = new Renderer($('game'));
 const input = new Input($('game'), $('stick'));
-const portrait = matchMedia('(orientation: portrait)');
 
 let state = 'lobby', engine, me, bots = [], acc = 0, last = 0, hudAt = 0, overAt = 0, run = null;
 let second = null; // zweite Chance: { cells, run, best, coins } nach dem Ausscheiden, einmal je Runde
@@ -126,11 +125,11 @@ const REASONS = {
 
 // ------------------------------------------------------------------ Online
 
-/** Hält die Zahl der Bots passend zu den Menschen im Raum (höchstens SLOTS Spieler insgesamt). */
+/** Hält die Zahl der Bots bei der Wahl des Hosts; kommen viele Menschen dazu, machen Bots Platz (höchstens SLOTS Spieler insgesamt). */
 function fillBots() {
   const here = engine.players.filter((p) => p && !p.gone), humans = here.filter((p) => p.human).length;
   bots = bots.filter((b) => !b.p.gone);
-  const want = Math.max(0, Math.min(store.settings.bots, SLOTS - humans));
+  const want = Math.max(0, Math.min(store.settings.netFill ? store.settings.netBots : 0, SLOTS - humans));
   for (const b of [...bots].sort((a, c) => a.p.cells - c.p.cells)) {
     if (bots.length <= want) break;
     bots.splice(bots.indexOf(b), 1);
@@ -275,7 +274,7 @@ let slow = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
-  if (document.hidden || (portrait.matches && !net)) return;
+  if (document.hidden) return;
   const running = !!net?.engine || (state !== 'pause' && state !== 'over');
   if (net?.role === 'guest' && net.engine) {
     if (state === 'play' && me.alive) net.steer(input.read(renderer.toScreen(me.x, me.y)));
@@ -313,7 +312,7 @@ Object.assign(ui.on, {
 });
 addEventListener('resize', () => renderer.resize());
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-portrait.addEventListener('change', () => { if (portrait.matches) pause(); renderer.resize(); });
+addEventListener('orientationchange', () => setTimeout(() => renderer.resize(), 350)); // iOS meldet die neue Größe verspätet
 for (const t of ['pointerdown', 'touchend', 'keydown']) addEventListener(t, unlock, { passive: true });
 addEventListener('keydown', (e) => {
   if (e.code !== 'Escape' && e.code !== 'KeyP') return;

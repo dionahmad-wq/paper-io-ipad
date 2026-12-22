@@ -24,7 +24,7 @@ async function device(name, flag, color) {
   const c = await b.newContext({ viewport: { width: 1180, height: 820 }, serviceWorkers: 'block', locale: 'de-DE' }), p = await c.newPage();
   p.on('pageerror', (e) => errors.push(name + ': ' + e.stack));
   await p.addInitScript(([d, port]) => { window.PAPER_PEER = { ...(port ? { host: '127.0.0.1', port, path: '/', secure: false } : {}), config: { iceServers: [] } }; if (!localStorage.length) localStorage.setItem('paper-io-ipad:v1', JSON.stringify(d)); },
-    [{ profile: { name, flag }, hinted: true, settings: { bots: 8, color, pattern: 'flag', level: 'easy' } }, process.env.PUBLIC ? 0 : PP]);
+    [{ profile: { name, flag }, hinted: true, settings: { netBots: 9, color, pattern: 'flag', level: 'easy' } }, process.env.PUBLIC ? 0 : PP]);
   return p;
 }
 const state = (p, s) => p.waitForFunction((x) => __t().state === x, s, { timeout: 15000 });
@@ -71,6 +71,19 @@ try {
   await host.waitForTimeout(1500);
   if ((await host.evaluate(() => __t().state)) === 'play') { await host.click('[data-act=quit]'); assert.match(await host.textContent('#zText'), /Host/); await host.click('#dlgPause [data-act=lobby]'); } else await host.click('#dlgOver [data-act=lobby]');
   await state(a, 'lobby'); assert.match(await a.textContent('#nErr'), /geschlossen/); console.log('ok Host schließt, Gast landet in der Lobby');
+
+  // Bot-Auswahl des Hosts: ganz ohne Bots, danach genau zwei
+  const players = () => host.evaluate(() => __t().engine.players.filter((p) => p && !p.gone).map((p) => p.human)), row = () => host.isVisible('#nBotRow');
+  for (const [toggle, clicks, humans, total] of [[true, 0, 2, 2], [true, 7, 2, 4]]) {
+    await host.click('#online'); await host.click('#nCreate'); await host.waitForSelector('#nShow', { state: 'visible' }); const code2 = await host.textContent('#nShow');
+    if (toggle) await host.click('[data-set=netFill]'); for (let i = 0; i < clicks; i++) await host.click('[data-netbots="-1"]');
+    assert.equal(await row(), total > humans); if (shots) { await host.waitForTimeout(300); await host.screenshot({ path: path.join(shots, `online-bots-${total - humans}.png`) }); await host.setViewportSize({ width: 800, height: 450 }); await host.screenshot({ path: path.join(shots, `online-bots-${total - humans}-klein.png`) }); await host.setViewportSize({ width: 1180, height: 820 }); }
+    if (await b.isHidden('#nCode')) await b.click('#online'); await b.fill('#nCode', code2); await b.click('#nJoin button'); await host.waitForFunction(() => /1 Person/.test(document.querySelector('#nCount').textContent));
+    await host.click('#nStart'); await Promise.all([state(host, 'play'), state(b, 'play')]); await host.waitForTimeout(1200);
+    const list = await players(); assert.equal(list.length, total); assert.equal(list.filter(Boolean).length, humans); await b.waitForFunction((n) => document.querySelectorAll('#board li').length === n, total);
+    await host.evaluate(() => { __t().engine.step = function () { this.time += 1 / 60; }; }); await host.click('[data-act=quit]'); await host.click('#dlgPause [data-act=lobby]'); await state(b, 'lobby');
+  }
+  assert.equal(await host.evaluate(() => JSON.parse(localStorage['paper-io-ipad:v1']).settings.netBots), 2); console.log('ok Host wählt: ohne Bots oder genaue Anzahl');
   assert.deepEqual(errors, []);
 } catch (e) { code = 1; console.log('FEHLER', e.stack, errors); }
 await Promise.all(browsers.map((b) => b.close())); process.exit(code);

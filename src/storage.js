@@ -1,11 +1,11 @@
 /** Lokale Persistenz. Privates Surfen kann localStorage sperren; das Spiel läuft dann ohne Speichern weiter. */
 import { platform } from './platform.js';
 
-export const VERSION = 15; // zusammen mit CACHE in sw.js erhöhen
+export const VERSION = 16; // zusammen mit CACHE in sw.js erhöhen
 const KEY = 'paper-io-ipad:v1'; // alter Projektname: nicht ändern, sonst verlieren alle ihren Spielstand
 const DEFAULTS = {
   profile: null, // { name, flag }
-  settings: { mode: 'classic', level: 'normal', bots: 8, color: '#3a7bf0', pattern: 'solid', hat: '', line: '', fx: '', steer: 'stick', sens: 'normal', sound: true, map: true, islands: true, ...platform.defaults },
+  settings: { mode: 'classic', level: 'normal', bots: 8, netFill: true, netBots: 7, color: '#3a7bf0', pattern: 'solid', hat: '', line: '', fx: '', steer: 'stick', sens: 'normal', sound: true, map: true, islands: true, ...platform.defaults },
   best: { share: 0, kills: 0, crowns: 0, seconds: 0, games: 0 },
   hinted: false,
   coins: 100, // Startguthaben

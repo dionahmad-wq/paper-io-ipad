@@ -216,7 +216,9 @@ export class Renderer {
     const cam = this.cam, view = (46 + 46 * Math.sqrt(share)) * wide;
     const k = cam.ready ? 1 - Math.exp(-dt * 9) : 1, kz = cam.ready ? 1 - Math.exp(-dt * 1.6) : 1;
     cam.view += (view - cam.view) * kz;
-    cam.scale = Math.min(this.ch / cam.view, this.cw / (cam.view * 1.2));
+    // Hochformat zeigt weniger Breite, Handys rücken etwas näher heran: Boote bleiben so groß genug
+    const upright = this.ch > this.cw, near = !upright && this.ch < 460 ? 0.85 : 1;
+    cam.scale = Math.min(this.ch / (cam.view * near), this.cw / (cam.view * (upright ? 0.8 : 1.2 * near)));
     const hw = this.cw / cam.scale / 2, hh = this.ch / cam.scale / 2;
     // Rand der Ansicht in Pixeln: In Arena-Ecken bleibt der Kopf so neben Rangliste und Mini-Karte sichtbar
     const mx = Math.min(350 / cam.scale, hw * 0.8), my = Math.min(200 / cam.scale, hh * 0.6);

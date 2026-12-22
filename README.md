@@ -1,6 +1,6 @@
 # Wimpelo
 
-Erobere das Meer unter deiner Flagge: ein Gebietsspiel als Web-App, gebaut für das iPad im Querformat. Kein Framework, kein Build-Schritt: reines HTML, CSS und JavaScript (ES-Module).
+Erobere das Meer unter deiner Flagge: ein Gebietsspiel als Web-App, für iPad, Handy und Computer, im Hoch- und Querformat. Kein Framework, kein Build-Schritt: reines HTML, CSS und JavaScript (ES-Module).
 
 > Der technische Projektname `paper-io-ipad` (Adresse, Speicherschlüssel) stammt aus der Anfangszeit. Er bleibt, damit Links und Spielstände weiter funktionieren.
 
@@ -46,7 +46,7 @@ Danach am Rechner <http://localhost:8080> öffnen.
 
 ## Online mit Freunden
 
-1. In der Lobby auf **Online mit Freunden → Raum erstellen** tippen.
+1. In der Lobby auf **Online mit Freunden → Raum erstellen** tippen. Dort lässt sich einstellen, ob Bots mitspielen und wie viele (1 bis 9).
 2. Code oder Link verschicken, dann **Arena starten**. Nachzügler können jederzeit einsteigen.
 
 - Bis zu 8 Personen, Bots füllen auf 10 Plätze auf. Schwierigkeit und Bot-Zahl bestimmt der Host.

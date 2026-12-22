@@ -2,7 +2,7 @@
 export const TEXT = {
   'index.html': [
     ['lang="de"', 'lang="en"'],
-    ['Wimpelo: Erobere das Meer unter deiner Flagge, allein oder mit Freunden. Für das iPad im Querformat.', 'Wimpelo: conquer the sea under your flag, alone or with friends.'],
+    ['Wimpelo: Erobere das Meer unter deiner Flagge, allein oder mit Freunden. Für Handy, iPad und Computer.', 'Wimpelo: conquer the sea under your flag, alone or with friends.'],
     ['aria-label="Spielfeld"', 'aria-label="Game"'], ['Profil und Bestwerte', 'Profile and records'], ['>Profil bearbeiten<', '>Edit profile<'], ['<h3>Bestwerte', '<h3>Records'],
     ['Größte Fläche', 'Largest area'], ['Meiste Kills', 'Most kills'], ['>Kronen<', '>Crowns<'], ['>Spielzeit<', '>Play time<'],
     ['<button id="play">Spielen', '<button id="play">Play'], ['>Online mit Freunden<', '>Play with friends<'], ['aria-label="Spieleinstellungen"', 'aria-label="Game settings"'],
@@ -12,14 +12,15 @@ export const TEXT = {
     ['>Spielername<', '>Player name<'], ['Zufallsname', 'Random name'], ['>Abbrechen<', '>Cancel<'], ['Flagge suchen, z. B. Kurdistan', 'Search flags, e.g. Japan'], ['aria-label="Flagge suchen"', 'aria-label="Search flags"'],
     ['>Einstellungen<', '>Settings<'], ['>Steuerung<', '>Controls<'], ['>Lenkung<', '>Steering<'], ['<label>Ton<', '<label>Sound<'], ['<label>Mini-Karte<', '<label>Minimap<'],
     ['Abgeschnittene Inseln verfallen<small>Gilt ab der nächsten Runde', 'Cut-off islands are lost<small>Applies from the next round'], ['>Fertig<', '>Done<'],
-    ['Bis zu 8 Personen spielen in einer Arena, jede auf dem eigenen Gerät. Bots füllen freie Plätze.', 'Up to 8 people play in one arena, each on their own device. Bots fill the empty spots.'],
+    ['Bis zu 8 Personen spielen in einer Arena, jede auf dem eigenen Gerät. Du entscheidest, ob Bots mitspielen und wie viele.', 'Up to 8 people play in one arena, each on their own device. You decide whether bots join in and how many.'],
+    ['Bots spielen mit<', 'Bots join in<'], ['Anzahl Bots', 'Number of bots'], ['Weniger Bots', 'Fewer bots'], ['Mehr Bots', 'More bots'],
     ['>Raum erstellen<', '>Create room<'], ['Oder einem Raum beitreten', 'Or join a room'], ['placeholder="Raumcode"', 'placeholder="Room code"'], ['>Beitreten<', '>Join<'],
     ['Die Geräte verbinden sich direkt miteinander und sehen dabei gegenseitig ihre IP-Adresse. Teile den Code nur mit Leuten, die du kennst.', 'Devices connect directly and can see each other’s IP address. Only share the code with people you know.'],
     ['>Zurück<', '>Back<'], ['Schick deinen Freunden den Code oder den Link.', 'Send your friends the code or the link.'], ['>Link teilen<', '>Copy link<'], ['>Arena starten<', '>Start arena<'],
     ['Nachzügler können jederzeit einsteigen. Lass das Spiel auf diesem Gerät geöffnet, sonst hält es für alle an.', 'Friends can join at any time. Keep the game open on this device, otherwise it stops for everyone.'], ['>Raum schließen<', '>Close room<'],
     ['>Weiterspielen<', '>Continue<'], ['>Zur Lobby<', '>Menu<'], ['>Neuer Rekord<', '>New record<'], ['>Dauer<', '>Time<'], ['>Bester Platz<', '>Best rank<'],
     ['Wiederbeleben (Werbung ansehen)', 'Revive for 30 coins'], ['>Nochmal spielen<', '>Play again<'],
-    ['Bitte drehe dein iPad', 'Please rotate your device'], ['Wimpelo wird im Querformat gespielt.', 'Wimpelo is played in landscape.'], ['Für dieses Spiel muss JavaScript aktiviert sein.', 'This game needs JavaScript.'],
+    ['Für dieses Spiel muss JavaScript aktiviert sein.', 'This game needs JavaScript.'],
   ],
   'src/ui.js': [
     ["name: 'Klassisch', hint: 'Ein Leben. Erobere so viel Fläche wie möglich.'", "name: 'Classic', hint: 'One life. Conquer as much area as you can.'"],
