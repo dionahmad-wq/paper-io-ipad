@@ -42,6 +42,11 @@ const pirate = () => rect(0, 0, W, H, '#111') + `<g stroke="#fff" stroke-width="
 const peace = () => rect(0, 0, W, H, '#2f7de1') + '<g fill="none" stroke="#fff" stroke-width="30"><circle cx="320" cy="240" r="150"/><path d="M320 90v300M320 240L214 346M320 240l106 106"/></g>';
 const crescent = (cx, cy, r, bg, fg) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fg}"/><circle cx="${cx + r * 0.26}" cy="${cy}" r="${r * 0.8}" fill="${bg}"/>`;
 
+// Schriftzug aus der saudischen Flagge (flag-icons), ohne Schwert: Ausschnitt oberhalb von y = 250, vergrößert und zentriert
+const schahada = () => { const src = fs.readFileSync(path.join(NM, 'flag-icons/flags/4x3/sa.svg'), 'utf8');
+  const script = src.match(/<path fill="#[^>]*\/>/g).slice(1).join('').replaceAll('#165d31', '#0b7a3b'); // [0] ist der Hintergrund
+  return rect(0, 0, W, H, '#0b7a3b') + `<clipPath id="k"><path d="M100 90h440v160H100z"/></clipPath><g transform="translate(320 240)scale(1.5)translate(-318 -178)"><g clip-path="url(#k)"><g fill-rule="evenodd" transform="translate(80)scale(.9375)">${script}</g></g></g>`; };
+
 // Kategorien: europa asien afrika amerika ozeanien regional community
 const OWN = [
   ['rojava', 'Rojava', 'regional asien', 'Kurdistan Westkurdistan Nordsyrien', hs('#fcdd09', '#e31e24', '#00963f')],
@@ -64,6 +69,7 @@ const OWN = [
   ['syria-1980', 'Syrien (1980–2024)', 'regional asien', 'historisch', hs('#ce1126', '#fff', '#000') + star(200, 246, 62, '#007a3d') + star(440, 246, 62, '#007a3d')],
   ['south-vietnam', 'Südvietnam (1949–1975)', 'regional asien', 'historisch Vietnam', rect(0, 0, W, H, '#ffdd00') + rect(0, 156, W, 34, '#e4002b') + rect(0, 223, W, 34, '#e4002b') + rect(0, 290, W, 34, '#e4002b')],
   ['ottoman', 'Osmanisches Reich', 'regional asien europa', 'historisch Türkei', rect(0, 0, W, H, '#c8102e') + crescent(250, 240, 130, '#c8102e', '#fff') + star(400, 240, 62, '#fff', '', 5, 0.382, 180)],
+  ['schahada', 'Schahada', 'regional community', 'Shahada Islam Kalima Tauhid Muslim Glaubensbekenntnis', schahada()],
   ['pride', 'Regenbogen', 'community', 'Pride LGBTQ queer', hs('#e40303', '#ff8c00', '#ffed00', '#008026', '#24408e', '#732982')],
   ['trans', 'Transgender', 'community', 'Pride LGBTQ', hs('#5bcefa', '#f5a9b8', '#fff', '#f5a9b8', '#5bcefa')],
   ['bi', 'Bisexuell', 'community', 'Pride LGBTQ', hw([['#d60270', 2], ['#9b4f96', 1], ['#0038a8', 2]])],

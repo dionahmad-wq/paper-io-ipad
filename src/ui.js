@@ -61,7 +61,7 @@ const segment = (host, entries, get, set) => {
 // ------------------------------------------------------------------ Profil & Flaggenauswahl
 
 let pick = 'de', region = 'beliebt';
-// Flaggen erst laden, wenn sie ins Bild scrollen: 345 SVGs auf einmal würden den Dialog ausbremsen.
+// Flaggen erst laden, wenn sie ins Bild scrollen: Hunderte SVGs auf einmal würden den Dialog ausbremsen.
 const lazy = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { e.target.src = flagUrl(e.target.dataset.f); lazy.unobserve(e.target); } }, { rootMargin: '160px' });
 
 function drawFlags() {
