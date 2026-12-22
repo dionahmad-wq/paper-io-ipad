@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Paper.io – iPad Edition</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Erobere die Arena: Paper.io-Fanprojekt, optimiert für das iPad im Querformat.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Paper.io">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#c9d1e0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-180.png">
+<link rel="stylesheet" href="src/styles.css">
+</head>
+<body data-screen="lobby">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM16 10l5 5M21 10l-5 5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M12 12h.01M15 9h.01M9 15h.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path fill="#ffc931" stroke="#a86a00" stroke-width="1.6" d="M5 19L3.5 8l5 4L12 5l3.5 7 5-4L19 19z"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></symbol>
+</defs></svg>
+
+<canvas id="game" aria-label="Spielfeld"></canvas>
+<div id="stick" aria-hidden="true"><i></i></div>
+
+<!-- Lobby -->
+<main id="lobby">
+  <section class="glass side left scroll" aria-label="Profil und Bestwerte">
+    <div class="me">
+      <img id="lobbyFlag" class="flag" alt="">
+      <div><h2 id="lobbyName"></h2><p id="lobbyFlagName"></p></div>
+    </div>
+    <button class="btn soft" id="editProfile">Profil bearbeiten</button>
+    <h3>Bestwerte</h3>
+    <dl class="stats">
+      <div><dt>Größte Fläche</dt><dd id="bShare"></dd></div>
+      <div><dt>Meiste Kills</dt><dd id="bKills"></dd></div>
+      <div><dt>Kronen</dt><dd id="bCrowns"></dd></div>
+      <div><dt>Spielzeit</dt><dd id="bTime"></dd></div>
+    </dl>
+  </section>
+
+  <div class="center">
+    <h1>Paper<b>.io</b></h1>
+    <button id="play">Spielen</button>
+  </div>
+
+  <section class="glass side right scroll" aria-label="Spieleinstellungen">
+    <h3>Spielmodus</h3>
+    <div class="seg" id="segMode"></div>
+    <p class="hint" id="modeHint"></p>
+    <h3>KI-Schwierigkeit</h3>
+    <div class="seg" id="segLevel"></div>
+    <div class="row"><h3 id="botsLabel">Gegner</h3>
+      <div class="stepper"><button data-bots="-1" aria-label="Weniger Gegner">−</button><output id="bots" aria-labelledby="botsLabel"></output><button data-bots="1" aria-label="Mehr Gegner">+</button></div></div>
+    <h3>Farbe</h3>
+    <div class="swatches" id="colors"></div>
+    <h3>Muster</h3>
+    <div class="patterns" id="patterns"></div>
+  </section>
+
+  <div class="tools">
+    <button class="icon" data-act="sound" aria-label="Ton"><svg><use href="#i-sound"/></svg></button>
+    <button class="icon" data-act="settings" aria-label="Steuerung und Einstellungen"><svg><use href="#i-gear"/></svg></button>
+  </div>
+</main>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="score glass">
+    <strong id="hShare"></strong>
+    <span><b id="hRank"></b><b id="hKills"></b><b id="hTimer"></b></span>
+  </div>
+  <div id="feed" aria-live="polite"></div>
+  <div class="hudRight">
+    <ol id="board" class="glass" aria-label="Rangliste"></ol>
+    <div class="hudBtns">
+      <button class="icon" data-act="pause" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+      <button class="icon" data-act="quit" aria-label="Zur Lobby"><svg><use href="#i-home"/></svg></button>
+    </div>
+  </div>
+  <canvas id="mini" width="420" height="300" aria-label="Mini-Karte"></canvas>
+  <p id="tip"></p>
+</div>
+
+<!-- Dialoge -->
+<div class="veil" id="dlgProfile" hidden><form class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="pTitle" novalidate>
+  <div class="pLeft">
+    <h2 id="pTitle"></h2>
+    <p id="pIntro"></p>
+    <img id="pFlag" class="flag big" alt="">
+    <p id="pFlagName" class="flagName"></p>
+    <label for="pName">Spielername</label>
+    <div class="field"><input id="pName" maxlength="14" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="pErr">
+      <button type="button" class="icon" id="pRandom" aria-label="Zufallsname"><svg><use href="#i-dice"/></svg></button></div>
+    <p id="pErr" class="err" role="alert"></p>
+    <div class="actions"><button class="btn main" id="pSave"></button><button type="button" class="btn soft" data-close>Abbrechen</button></div>
+  </div>
+  <div class="pRight">
+    <label class="search"><svg><use href="#i-search"/></svg><input id="fSearch" type="search" placeholder="Flagge suchen, z. B. Kurdistan" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Flagge suchen"></label>
+    <div class="chips" id="fRegions"></div>
+    <div class="flags scroll" id="fGrid"></div>
+  </div>
+</form></div>
+
+<div class="veil" id="dlgSettings" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+  <h2 id="sTitle">Einstellungen</h2>
+  <h3>Steuerung</h3><div class="seg" id="segSteer"></div><p class="hint" id="steerHint"></p>
+  <h3>Lenkung</h3><div class="seg" id="segSens"></div>
+  <div class="toggles">
+    <label>Ton<input type="checkbox" role="switch" data-set="sound"></label>
+    <label>Mini-Karte<input type="checkbox" role="switch" data-set="map"></label>
+    <label><span>Abgeschnittene Inseln verfallen<small>Gilt ab der nächsten Runde</small></span><input type="checkbox" role="switch" data-set="islands"></label>
+  </div>
+  <div class="actions"><button class="btn main" data-close>Fertig</button></div>
+</div></div>
+
+<div class="veil" id="dlgPause" hidden><div class="sheet small" role="dialog" aria-modal="true" aria-labelledby="zTitle">
+  <h2 id="zTitle"></h2><p id="zText"></p>
+  <div class="stack"><button class="btn main" data-act="resume">Weiterspielen</button><button class="btn soft" data-act="settings">Einstellungen</button><button class="btn soft" data-act="lobby">Zur Lobby</button></div>
+</div></div>
+
+<div class="veil" id="dlgOver" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="oTitle">
+  <h2 id="oTitle"></h2><p id="oReason"></p>
+  <div class="result"><strong id="oShare"></strong><span id="oRecord">Neuer Rekord</span></div>
+  <dl class="stats three"><div><dt>Kills</dt><dd id="oKills"></dd></div><div><dt>Dauer</dt><dd id="oTime"></dd></div><div><dt>Bester Platz</dt><dd id="oRank"></dd></div></dl>
+  <p class="crown"><svg><use href="#i-crown"/></svg><span id="oCrown"></span></p>
+  <div class="actions"><button class="btn main" data-act="again">Nochmal spielen</button><button class="btn soft" data-act="lobby">Zur Lobby</button></div>
+</div></div>
+
+<div id="portrait" role="alert"><svg><use href="#i-rotate"/></svg><h2>Bitte drehe dein iPad</h2><p>Paper.io wird im Querformat gespielt.</p></div>
+<noscript>Für dieses Spiel muss JavaScript aktiviert sein.</noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

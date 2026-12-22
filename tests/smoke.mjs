@@ -1,0 +1,112 @@
+/**
+ * Browser-Smoke-Test im iPad-Format. Szenarien laufen parallel in getrennten Kontexten.
+ *   node tests/smoke.mjs [Ordner für Screenshots]
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const root = path.resolve(import.meta.dirname, '..'), shots = process.argv[2];
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const server = http.createServer((q, r) => {
+  const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]);
+  if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404).end(); return; }
+  r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'text/plain' }).end(fs.readFileSync(f));
+}).listen(0);
+await new Promise((r) => server.once('listening', r));
+const url = `http://localhost:${server.address().port}/`;
+const browser = await chromium.launch();
+const errors = [];
+const PROFILE = { profile: { name: 'Dilan', flag: 'kurdistan' }, hinted: true };
+
+async function open({ w = 1180, h = 820, round, data, settings } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, locale: 'de-DE', serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.stack)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // Nur im Test: innerer Zustand lesbar, Rundenzeit verkürzbar
+  await page.route('**/src/main.js', async (r) => { let b = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8') + '\nwindow.__t = () => ({ state, me, engine, bots, Bot, renderer });';
+    if (round) b = b.replace('ROUND = 180', 'ROUND = ' + round); r.fulfill({ contentType: 'text/javascript', body: b }); });
+  if (data) await page.addInitScript((d) => { if (!localStorage.length) localStorage.setItem('paper-io-ipad:v1', JSON.stringify(d)); }, { ...data, settings });
+  await page.goto(url); await page.waitForFunction(() => window.__t);
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  return { page, touch, shot: (n) => shots && page.screenshot({ path: path.join(shots, n + '.png') }), get: (f) => page.evaluate(f), state: (s, t = 20000) => page.waitForFunction((x) => __t().state === x, s, { timeout: t }) };
+}
+const vis = (p, sel) => p.locator(sel).isVisible();
+/** Kein Bedienelement ragt aus dem Bild oder aus seiner Karte. */
+const overflow = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent).filter((e) => { const r = e.getBoundingClientRect(), c = e.closest('.glass,.sheet')?.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1 || (c && r.right > c.right + 1); }).map((e) => e.outerHTML.slice(0, 80)), sel);
+
+const cases = {
+  async 'Onboarding, Lobby, Persistenz'() {
+    const { page: p, shot, get } = await open();
+    assert.ok(await vis(p, '#dlgProfile')); await p.tap('#pSave'); assert.match(await p.textContent('#pErr'), /mindestens/);
+    await p.tap('#pRandom'); assert.ok((await p.inputValue('#pName')).length > 2);
+    for (const [q, id] of [['palästina', 'ps'], ['palestine', 'ps'], ['ala kurdistan', 'kurdistan']]) { await p.fill('#fSearch', q); assert.equal(await p.getAttribute('#fGrid button', 'data-f'), id); }
+    await p.tap('#fGrid button'); await p.tap('[data-r=regional]'); await p.waitForTimeout(500); await shot('onboarding');
+    await p.fill('#pName', 'Dilan 21'); await p.tap('#pSave'); assert.ok(!(await vis(p, '#dlgProfile')));
+    await p.tap('[data-k=time]'); await p.tap('[data-k=hard]'); await p.tap('[data-bots="1"]'); await p.tap('[data-c="#f7b11d"]'); await p.tap('[data-k=flag]');
+    await p.tap('.tools [data-act=settings]'); await p.tap('[data-k=swipe]'); await p.waitForTimeout(400); await shot('einstellungen'); await p.tap('#dlgSettings [data-close]');
+    await p.reload(); await p.waitForFunction(() => window.__t); assert.ok(!(await vis(p, '#dlgProfile')));
+    assert.equal(await p.textContent('#lobbyName'), 'Dilan 21'); assert.equal(await p.textContent('#bots'), '9');
+    const s = await get(() => JSON.parse(localStorage['paper-io-ipad:v1']).settings);
+    assert.deepEqual([s.mode, s.level, s.color, s.pattern, s.steer], ['time', 'hard', '#f7b11d', 'flag', 'swipe']);
+    assert.deepEqual(await overflow(p, '#lobby button'), []); await p.waitForTimeout(2500); await shot('lobby');
+  },
+  async 'Joystick, Rand, Pause, Game Over, Neustart'() {
+    const { page: p, touch, shot, get, state } = await open({ data: PROFILE, settings: { level: 'easy', bots: 5, islands: true } });
+    await p.tap('#play'); await state('play');
+    await touch('touchStart', 300, 600); await touch('touchMove', 380, 600); await p.waitForTimeout(500);
+    assert.ok(Math.abs(await get(() => __t().me.angle)) < 0.05, 'nach rechts');
+    await touch('touchMove', 300, 520); await p.waitForTimeout(500); // Mitte ist nachgewandert
+    const a = await get(() => __t().me.angle); assert.ok(a < -1.5 && a > -3, 'nach oben links: ' + a);
+    await touch('touchEnd');
+    // Rand: künstlich vor die rechte Wand setzen und dagegenlenken
+    await get(() => { const { me, engine: e } = __t(); e.clearTrail(me); e.spawn(me, { x: e.w - 12, y: 60 }); });
+    await p.keyboard.down('ArrowRight'); await p.waitForTimeout(1600); await shot('rand');
+    assert.deepEqual(await get(() => [__t().me.alive, __t().me.wall, __t().me.x === __t().engine.w - 0.5]), [true, true, true]);
+    await p.keyboard.up('ArrowRight');
+    await p.tap('[data-act=quit]'); await state('pause'); assert.match(await p.textContent('#zTitle'), /verlassen/);
+    const t0 = await get(() => __t().engine.time); await p.waitForTimeout(300); assert.equal(await get(() => __t().engine.time), t0);
+    await p.tap('[data-act=resume]'); await state('play');
+    await get(() => { const { me, engine: e } = __t(); e.kill(me, me, 'self'); });
+    await state('over'); await p.waitForTimeout(400); await shot('gameover');
+    assert.match(await p.textContent('#oReason'), /eigene Spur/); assert.deepEqual(await overflow(p, '#dlgOver button'), []);
+    await p.tap('[data-act=again]'); await state('play'); await p.tap('[data-act=pause]'); await p.tap('#dlgPause [data-act=lobby]'); await state('lobby');
+    assert.equal(await get(() => JSON.parse(localStorage['paper-io-ipad:v1']).best.games), 2);
+  },
+  async 'Zeit-Modus endet mit Platzierung (1024×690)'() {
+    const { page: p, shot, state } = await open({ w: 1024, h: 690, round: 4, data: PROFILE, settings: { mode: 'time', bots: 10 } });
+    assert.deepEqual(await overflow(p, '#lobby button'), []); await shot('lobby-klein');
+    await p.tap('#play'); await state('play'); await p.waitForTimeout(1200); assert.match(await p.textContent('#hTimer'), /0:0[1-4]/);
+    await state('over'); assert.match(await p.textContent('#oTitle'), /Zeit abgelaufen|Gewonnen|Game Over/);
+  },
+  async 'Ruhig: Fehler führt zur Basis, Zeigen-Steuerung'() {
+    const { page: p, touch, get, state } = await open({ data: PROFILE, settings: { mode: 'calm', steer: 'point' } });
+    await p.tap('#play'); await state('play'); await touch('touchStart', 590, 60); await p.waitForTimeout(700);
+    const a = await get(() => __t().me.angle); assert.ok(Math.sin(a) < -0.4, 'Richtung Finger: ' + a);
+    await get(() => { const { me, engine: e } = __t(); e.kill(me, me, 'self'); }); await p.waitForTimeout(300);
+    assert.deepEqual(await get(() => [__t().state, __t().me.alive]), ['play', true]);
+  },
+  async 'Hochformat zeigt Dreh-Hinweis'() {
+    const { page: p, shot } = await open({ w: 820, h: 1180, data: PROFILE }); assert.ok(await vis(p, '#portrait')); await shot('hochformat');
+    await p.setViewportSize({ width: 1180, height: 820 }); await p.waitForTimeout(200); assert.ok(!(await vis(p, '#portrait')));
+  },
+  async 'Volle Partie mit 10 Bots, Krone, Leistung'() {
+    const { page: p, shot, get, state } = await open({ data: PROFILE, settings: { mode: 'calm', level: 'hard', bots: 10, color: '#ff5a5f', pattern: 'flag' } });
+    await p.tap('#play'); await state('play');
+    // Autopilot, dann 100 Spielsekunden vorspulen
+    const ms = await get(() => { const t = __t(); t.bots.push(new t.Bot(t.engine, t.me, 'hard')); for (let i = 0; i < 6000; i++) { for (const b of t.bots) b.update(); t.engine.step(1 / 60); for (const e of t.engine.drain()) if (e.type === 'kill') e.victim.respawnAt = t.engine.time + 3; }
+      const s = performance.now(); for (let i = 0; i < 100; i++) t.renderer.draw(t.engine, t.me, 1, 0.016); return (performance.now() - s) / 100; });
+    console.log(`  Zeichenaufwand (JS, ohne GPU): ${ms.toFixed(2)} ms pro Bild`); assert.ok(ms < 8);
+    await p.waitForTimeout(1500); assert.equal(await p.locator('#board li').count(), 5); assert.ok(await vis(p, '#mini'));
+    assert.ok(await get(() => __t().engine.leader)); assert.deepEqual(await overflow(p, '#hud button'), []);
+    for (let i = 0; i < 3; i++) { await shot('partie-' + i); await p.waitForTimeout(700); }
+  },
+};
+let bad = 0;
+await Promise.all(Object.entries(cases).map(async ([n, f]) => { try { await f(); console.log('ok     ' + n); } catch (e) { bad++; console.log('FEHLER ' + n + '\n' + e.stack); } }));
+if (errors.length) { bad++; console.log('Konsolenfehler:', [...new Set(errors)]); }
+await browser.close(); server.close(); process.exit(bad ? 1 : 0);
