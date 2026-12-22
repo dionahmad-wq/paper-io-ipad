@@ -325,7 +325,7 @@ export class Engine {
     const take = (c) => {
       const o = owner[c];
       if (o === p.id) return;
-      if (o && !victims.has(o)) victims.set(o, this.players[o].cells);
+      if (o) { if (!victims.has(o)) victims.set(o, []); victims.get(o).push(c); }
       this.claim(c, p);
       gained.push(c);
     };
@@ -370,13 +370,17 @@ export class Engine {
     for (const a of areas) if (a.edge && (!outside || a.to - a.from > outside.to - outside.from)) outside = a;
     for (const a of areas) if (a !== outside) for (let i = a.from; i < a.to; i++) take(queue[i]);
 
-    for (const [id, had] of victims) this.afterTheft(this.players[id], p, had);
+    for (const [id, stolen] of victims) this.afterTheft(this.players[id], p, stolen);
     this.touch();
     this.emit('capture', { p, cells: gained, gain: p.cells - before });
   }
 
-  /** Kümmert sich um Bestohlene: Rest weg -> ausgeschieden, abgeschnittene Inseln -> verfallen. */
-  afterTheft(v, thief) {
+  /**
+   * Kümmert sich um Bestohlene: Rest weg -> ausgeschieden, abgeschnittene Inseln -> verfallen.
+   * „Abgeschnitten“ heißt: hing bis eben über die gestohlenen Zellen am selben Stück. Gebiete, die schon
+   * vorher getrennt lagen (z. B. Beute aus einer Eliminierung), bleiben unangetastet.
+   */
+  afterTheft(v, thief, stolen) {
     if (!v.alive) return;
     if (v.cells <= 0) { this.kill(v, thief, 'swallow'); return; }
     const { w, h, owner, comp, queue } = this;
@@ -385,24 +389,42 @@ export class Engine {
     let tail = 0;
     for (let s = 0; s < this.n; s++) {
       if (owner[s] !== v.id || comp[s]) continue;
-      const from = tail; let head = tail;
-      comp[s] = 1; queue[tail++] = s;
+      const from = tail, id = parts.length + 1; let head = tail;
+      comp[s] = id; queue[tail++] = s;
       while (head < tail) {
         const c = queue[head++], x = c % w, y = (c / w) | 0;
-        if (x > 0 && !comp[c - 1] && owner[c - 1] === v.id) { comp[c - 1] = 1; queue[tail++] = c - 1; }
-        if (x < w - 1 && !comp[c + 1] && owner[c + 1] === v.id) { comp[c + 1] = 1; queue[tail++] = c + 1; }
-        if (y > 0 && !comp[c - w] && owner[c - w] === v.id) { comp[c - w] = 1; queue[tail++] = c - w; }
-        if (y < h - 1 && !comp[c + w] && owner[c + w] === v.id) { comp[c + w] = 1; queue[tail++] = c + w; }
+        if (x > 0 && !comp[c - 1] && owner[c - 1] === v.id) { comp[c - 1] = id; queue[tail++] = c - 1; }
+        if (x < w - 1 && !comp[c + 1] && owner[c + 1] === v.id) { comp[c + 1] = id; queue[tail++] = c + 1; }
+        if (y > 0 && !comp[c - w] && owner[c - w] === v.id) { comp[c - w] = id; queue[tail++] = c - w; }
+        if (y < h - 1 && !comp[c + w] && owner[c + w] === v.id) { comp[c + w] = id; queue[tail++] = c + w; }
       }
       parts.push([from, tail]);
     }
     if (parts.length < 2) return;
-    // Hauptteil: wo der Kopf steht, sonst das größte Stück
-    let main = parts.find(([a, b]) => { for (let i = a; i < b; i++) if (queue[i] === v.cell) return true; return false; });
-    if (!main) main = parts.reduce((m, q) => (q[1] - q[0] > m[1] - m[0] ? q : m));
-    for (const q of parts) {
-      if (q === main || (!this.cutIslands && q[1] - q[0] > 30)) continue; // Krümel verfallen immer
-      for (let i = q[0]; i < q[1]; i++) owner[queue[i]] = 0;
+    // Teile, die über gestohlene Zellen verbunden waren, zu einer Gruppe zusammenfassen
+    const group = parts.map((_, i) => i);
+    const find = (i) => { while (group[i] !== i) i = group[i]; return i; };
+    const open = new Set(stolen);
+    for (const s of open) {
+      open.delete(s);
+      const stack = [s]; let first = -1;
+      while (stack.length) {
+        const c = stack.pop(), x = c % w;
+        for (const d of [x > 0 ? c - 1 : -1, x < w - 1 ? c + 1 : -1, c - w, c + w]) {
+          if (d < 0 || d >= this.n) continue;
+          if (open.delete(d)) stack.push(d);
+          else if (comp[d]) { const g = find(comp[d] - 1); if (first < 0) first = g; else group[g] = find(first); }
+        }
+      }
+    }
+    // Je Gruppe bleibt der Teil mit dem Kopf, sonst der größte
+    const keep = new Map(), size = (i) => parts[i][1] - parts[i][0];
+    const headPart = owner[v.cell] === v.id ? comp[v.cell] - 1 : -1;
+    parts.forEach((_, i) => { const g = find(i), k = keep.get(g); if (k === undefined || i === headPart || (k !== headPart && size(i) > size(k))) keep.set(g, i); });
+    for (let i = 0; i < parts.length; i++) {
+      const q = parts[i];
+      if (keep.get(find(i)) === i || (!this.cutIslands && q[1] - q[0] > 30)) continue; // Krümel verfallen immer
+      for (let k = q[0]; k < q[1]; k++) owner[queue[k]] = 0;
       v.cells -= q[1] - q[0];
     }
     v.dirty = true;
@@ -442,14 +464,18 @@ export class Engine {
       if (v.human && this.gentle && reason !== 'swallow') { this.sendHome(v, reason); continue; }
       const share = this.share(v);
       v.alive = false;
+      // BEUTE: Eliminiert der Mensch jemanden, erbt er dessen Gebiet. Bei Selbstberührung oder wenn beide
+      // im selben Schritt ausscheiden, wird es frei. Ebenso unter Bots: Gälte die Regel auch dort, gehörte
+      // in Simulationen meist nach wenigen Minuten einem einzigen Bot die ganze Arena.
+      const heir = by && by.human && by !== v && by.alive && !list.some((k) => k.victim === by) ? by : null;
       const cells = [];
-      for (let c = 0; c < this.n; c++) if (this.owner[c] === v.id) { this.owner[c] = 0; cells.push(c); }
+      for (let c = 0; c < this.n; c++) if (this.owner[c] === v.id) { if (heir) this.claim(c, heir); else this.owner[c] = 0; cells.push(c); }
       v.cells = 0; v.dirty = true;
       const path = v.path.slice();
       this.clearTrail(v);
       if (by && by !== v) by.kills++;
       this.touch();
-      this.emit('kill', { victim: v, by, reason, share, cells, path, x: v.x, y: v.y });
+      this.emit('kill', { victim: v, by, heir, reason, share, cells, path, x: v.x, y: v.y });
     }
   }
 

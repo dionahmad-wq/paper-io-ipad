@@ -72,11 +72,12 @@ test('Selbstkollision, Spurschnitt, Sicherheit zu Hause', () => {
   drive(e, p, [[45, 25], [45, 35], [35, 35], [35, 15]]);
   assert.ok(!p.alive); assert.equal(e.drain().find((x) => x.type === 'kill').reason, 'self'); assert.equal(count(e, p), 0);
 
-  e = make(); const a = add(e, 15, 10), b = add(e, 30, 35);
+  e = make(); const a = add(e, 15, 10, { human: true }), b = add(e, 30, 35);
   a.target = b.target = 0; a.speedMul = 0.0001;
   drive(e, b, [[30, 5]]); a.speedMul = 1; b.speedMul = 0.0001;
   drive(e, a, [[33, 10]]);
   assert.ok(!b.alive && a.alive); assert.equal(a.kills, 1);
+  assert.equal(e.owner[35 * e.w + 30], a.id, 'Beute geht an a'); assert.equal(count(e, b), 0); assert.equal(a.cells, count(e, a));
 });
 
 test('Gebietsklau: Zähler stimmen, völlig geschlucktes Gebiet scheidet aus', () => {
@@ -85,6 +86,21 @@ test('Gebietsklau: Zähler stimmen, völlig geschlucktes Gebiet scheidet aus', (
   drive(e, a, [[12, 10], [52, 10], [52, 42], [12, 42], [12, 27]]);
   assert.ok(a.alive); assert.ok(!b.alive); assert.equal(a.kills, 1);
   assert.equal(a.cells, count(e, a)); assert.equal(b.cells, 0);
+});
+
+test('Beute: getrennt liegendes Gebiet übersteht Diebstahl, gegenseitiges Ausscheiden macht frei', () => {
+  let e = make(); const a = add(e, 12, 12, { human: true }), b = add(e, 55, 38), t = add(e, 12, 38);
+  a.speedMul = b.speedMul = 0.0001;
+  e.kill(b, a, 'cut'); e.step(1 / 60);
+  assert.equal(e.owner[38 * e.w + 55], a.id);
+  drive(e, t, [[16, 38], [16, 3], [24, 3], [24, 38], [13, 38]]); // schneidet den rechten Rand des Stammgebiets von a ab
+  assert.ok(a.alive && t.alive); assert.equal(e.owner[38 * e.w + 55], a.id, 'Beute bleibt'); assert.equal(a.cells, count(e, a));
+  e = make(); const c = add(e, 12, 12, { human: true }), d = add(e, 55, 38);
+  e.kill(c, d, 'head'); e.kill(d, c, 'head'); e.step(1 / 60);
+  assert.ok(!c.alive && !d.alive); assert.equal(e.owner.some((o) => o), false);
+  e = make(); const f = add(e, 12, 12), g = add(e, 55, 38);
+  e.kill(g, f, 'cut'); e.step(1 / 60);
+  assert.equal(e.owner[38 * e.w + 55], 0, 'unter Bots wird die Fläche frei');
 });
 
 test('Große Zeitschritte überspringen keine Spur', () => {

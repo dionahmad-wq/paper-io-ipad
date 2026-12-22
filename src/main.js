@@ -105,7 +105,7 @@ function handle(ev) {
     }
   } else if (ev.type === 'kill') {
     const { victim: v, by } = ev, c = v.color;
-    renderer.addFlash(engine, ev.cells, tones(c).main, 0.7);
+    renderer.addFlash(engine, ev.cells, tones(c).main, ev.heir ? 1.1 : 0.7); // Beute blendet von alter zu neuer Farbe über
     renderer.burst(ev.x, ev.y, c, near(ev.x, ev.y) ? 44 : 10, 2, 24); renderer.ring(ev.x, ev.y, tones(c).trail, 10);
     for (let i = 0; i < ev.path.length; i += 14) renderer.burst(ev.path[i], ev.path[i + 1], c, 1, 1, 6);
     if (v !== me || !live) v.respawnAt = engine.time + 2.5 + Math.random() * 2;
@@ -117,7 +117,7 @@ function handle(ev) {
       if (engine.gentle) { me.respawnAt = engine.time + 1.2; ui.tip('Dein Gebiet wurde erobert. Du startest neu.', 2600); } else gameOver('Game Over', REASONS[ev.reason](by), 1.15, ev.share);
     } else {
       ui.feed(by === v ? [v, 'traf die eigene Spur'] : [by, crash ? '×' : '→', v], by === me);
-      if (by === me) { play('kill'); renderer.kick(0.5); renderer.float(ev.x, ev.y, 'Kill!', tones(c).dark); }
+      if (by === me) { play('kill'); renderer.kick(0.5); renderer.float(ev.x, ev.y, ev.heir && ev.share > 0.0005 ? `Kill! +${ui.pct(ev.share)}` : 'Kill!', tones(me.color).dark); }
     }
   } else if (ev.type === 'oops') {
     renderer.burst(ev.x, ev.y, me.color, 30, 2, 18); renderer.kick(0.5); play('death'); input.clear();

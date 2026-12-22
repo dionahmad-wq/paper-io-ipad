@@ -36,7 +36,9 @@ Danach am Rechner <http://localhost:8080> öffnen.
 
 - Außerhalb deines Gebiets ziehst du eine Spur. Kehrst du zurück, gehört dir alles, was sie umschließt.
 - Berührt jemand deine offene Spur, bist du raus. Das gilt auch für dich selbst.
-- Wer die Spur eines Gegners kreuzt, eliminiert ihn. Auf eigenem Gebiet bist du sicher.
+- Wer die Spur eines Gegners kreuzt, eliminiert ihn.
+- **Eliminierst du einen Gegner, bekommst du sein ganzes Gebiet.** Scheiden Bots untereinander aus, stirbt jemand an der eigenen Spur oder scheidet ihr beide gleichzeitig aus, wird die Fläche frei.
+- Auf eigenem Gebiet bist du sicher.
 - **Der Rand ist nicht tödlich.** Du gleitest an ihm entlang, und er zählt beim Erobern als Mauer: Taschen zwischen deiner Spur und dem Rand gehören dir.
 - Verlierst du dein gesamtes Gebiet, scheidest du aus.
 
