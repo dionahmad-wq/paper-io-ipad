@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../src/engine.js';
 import { Bot, makeBots } from '../src/ai.js';
+import fs from 'node:fs';
+
+test('Versionsnummer in sw.js und storage.js stimmt überein', () => {
+  const read = (f, re) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').match(re)[1];
+  assert.equal(read('sw.js', /paper-io-ipad-(\d+)'/), read('src/storage.js', /VERSION = (\d+)/));
+});
 
 const seeded = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 const make = (o = {}) => new Engine({ w: 70, h: 50, rng: seeded(1), ...o });

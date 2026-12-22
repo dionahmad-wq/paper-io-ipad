@@ -110,6 +110,7 @@ input[aria-invalid=true] { border-color: #d3304a !important; }
 .flags p { grid-column: 1/-1; padding: 24px 6px; }
 .toggles { display: grid; margin-top: 4px; }
 .toggles label { display: flex; justify-content: space-between; align-items: center; min-height: 52px; border-top: 1px solid var(--line); }
+.version { border-top: 1px solid var(--line); padding-top: 10px; font-weight: 700; font-size: 15px; }
 .toggles small { display: block; font-weight: 500; font-size: 13px; color: var(--muted); }
 input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 52px; height: 32px; border-radius: 16px; background: rgba(28, 35, 64, .22); position: relative; flex: none; transition: background .16s; }
 input[type=checkbox]::after { content: ""; position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); transition: transform .16s; }

@@ -5,7 +5,7 @@
 import { FLAGS, REGIONS, findFlags, flagUrl, getFlag, hasFlag, preloadFlag } from './flags.js';
 import { LEVELS } from './ai.js';
 import { COLORS, PATTERNS, patternTile, tones } from './renderer.js';
-import { store, save } from './storage.js';
+import { VERSION, store, save } from './storage.js';
 import { play, setSound } from './audio.js';
 import { cleanCode, validCode } from './net.js';
 
@@ -166,6 +166,14 @@ export function init() {
   for (const i of document.querySelectorAll('[data-set]')) i.onchange = () => { s[i.dataset.set] = i.checked; save(); syncToggles(); play('tap'); };
   initProfile();
   $('editProfile').onclick = () => { play('tap'); openProfile(); };
+  $('sVersion').textContent = `Version ${VERSION}`;
+  // Holt garantiert den neuesten Stand; Profil und Bestwerte liegen in localStorage und bleiben erhalten
+  $('sUpdate').onclick = async () => {
+    if (!navigator.onLine) { $('sUpdate').textContent = 'Kein Internet'; return; }
+    $('sUpdate').textContent = 'Wird geladen …';
+    try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch { /* ohne Service Worker genügt das Neuladen */ }
+    setTimeout(() => location.reload(), 1500);
+  };
   $('play').onclick = () => on.start();
   $('online').onclick = () => { play('tap'); online('menu'); };
   $('nCreate').onclick = () => { play('tap'); on.create(); };
