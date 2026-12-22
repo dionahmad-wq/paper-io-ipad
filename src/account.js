@@ -33,7 +33,7 @@ function link(id, saved, at) { store.account = { id, saved, at }; save(); }
 export async function create() {
   const name = store.profile?.name || 'Spieler';
   const c = await navigator.credentials.create({ publicKey: {
-    challenge: random(32), rp: { name: 'Paper.io – iPad Edition' }, user: { id: random(16), name, displayName: name }, timeout: 120000,
+    challenge: random(32), rp: { name: 'Wimpelo' }, user: { id: random(16), name, displayName: name }, timeout: 120000,
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
     authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
     extensions: { largeBlob: { support: 'required' } } } });

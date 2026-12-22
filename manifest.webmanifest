@@ -1,15 +1,15 @@
 {
-  "name": "Paper.io – iPad Edition",
-  "short_name": "Paper.io",
-  "description": "Erobere die Arena. Inoffizielles Fanprojekt für das iPad im Querformat.",
+  "name": "Wimpelo",
+  "short_name": "Wimpelo",
+  "description": "Erobere das Meer unter deiner Flagge.",
   "lang": "de",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
-  "background_color": "#c9d1e0",
-  "theme_color": "#c9d1e0",
+  "background_color": "#10233f",
+  "theme_color": "#10233f",
   "icons": [
     { "src": "icons/icon-180.png", "sizes": "180x180", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

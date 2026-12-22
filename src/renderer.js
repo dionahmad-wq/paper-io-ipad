@@ -12,7 +12,7 @@ import { flagCanvas } from './flags.js';
 export const COLORS = ['#ff5a5f', '#ff8736', '#f7b11d', '#8fc53a', '#2fb36c', '#12ada0', '#22aee3', '#3a7bf0', '#5c5ce8', '#9254e6', '#cf49c2', '#fb669d', '#a8704a', '#586a86'];
 export const PATTERNS = [['solid', 'Einfarbig'], ['stripes', 'Streifen'], ['dots', 'Punkte'], ['checks', 'Karo'], ['zigzag', 'Zickzack'], ['waves', 'Wellen'], ['flag', 'Flaggen-Akzent']];
 
-const FLOOR = '#f3f5fa', FLOOR_LINE = '#e4e8f1', OUTSIDE = '#c9d1e0', INK = '#1c2340';
+const FLOOR = '#1b3a66', WAVE = '#264b80', OUTSIDE = '#10233f', FOAM = '#cfeeff', INK = '#1c2340';
 
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 export const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
@@ -203,7 +203,7 @@ export class Renderer {
     this.flashes.push({ ...traceCells((c) => set[c] === 1, e.w, e.h), color, life, t: 0 });
   }
 
-  /** Papierschnipsel: kleine rotierende Rechtecke in den Tönen des Spielers. */
+  /** Konfetti: kleine rotierende Rechtecke in den Tönen des Spielers. */
   burst(x, y, color, n, spread = 1, force = 16, shape = '') {
     const t = tones(color), cols = FX[shape] || [t.main, t.dark, t.trail, '#ffffff'];
     for (let i = 0; i < n && this.bits.length < 420; i++) {
@@ -255,7 +255,7 @@ export class Renderer {
     const vis = (b) => b.x1 > cam.x - hw && b.x0 < cam.x + hw && b.y1 > cam.y - hh && b.y0 < cam.y + hh;
     this.floor(e);
 
-    // Flächen: erst alle dunklen Seitenkanten, dann alle Oberseiten
+    // Inseln: erst die Brandung, dann alle dunklen Seitenkanten, dann alle Oberseiten
     const shown = [];
     for (const p of e.players) {
       if (!p || !p.alive || !p.cells) continue;
@@ -263,6 +263,9 @@ export class Renderer {
       if (!sh || sh.v !== p.contour) { sh = traceCells((c) => e.owner[c] === p.id, e.w, e.h); sh.v = p.contour; this.shapes.set(p.id, sh); }
       if (vis(sh)) shown.push([p, sh]);
     }
+    g.lineJoin = 'round';
+    for (const [w, a] of [[2.6, 0.16], [1.2, 0.6]]) { g.globalAlpha = a; g.strokeStyle = FOAM; g.lineWidth = w; g.save(); g.translate(0, 0.4); for (const [, sh] of shown) g.stroke(sh.path); g.restore(); }
+    g.globalAlpha = 1;
     g.save(); g.translate(0, 0.75);
     for (const [p, sh] of shown) { g.fillStyle = tones(p.color).dark; g.fill(sh.path); }
     g.restore();
@@ -286,12 +289,13 @@ export class Renderer {
 
   floor(e) {
     const { g } = this;
-    g.fillStyle = 'rgba(60,72,110,.22)'; roundRect(g, -1.2, -0.2, e.w + 2.4, e.h + 3, 1.6); g.fill();
-    g.fillStyle = '#ffffff'; roundRect(g, -1.2, -1.2, e.w + 2.4, e.h + 2.4, 1.6); g.fill();
+    g.fillStyle = 'rgba(207,238,255,.16)'; roundRect(g, -2.4, -2.4, e.w + 4.8, e.h + 4.8, 2.8); g.fill();
+    g.fillStyle = FOAM; roundRect(g, -0.9, -0.9, e.w + 1.8, e.h + 1.8, 1.3); g.fill();
     if (!this.floorTile) {
-      const c = newCanvas(100, 100), t = c.getContext('2d');
-      t.fillStyle = FLOOR; t.fillRect(0, 0, 100, 100); t.fillStyle = FLOOR_LINE; t.fillRect(0, 0, 100, 3); t.fillRect(0, 0, 3, 100);
-      this.floorTile = { canvas: c, scale: 0.05 };
+      const c = newCanvas(320, 320), t = c.getContext('2d'); // Meer mit kleinen Wellen
+      t.fillStyle = FLOOR; t.fillRect(0, 0, 320, 320); t.strokeStyle = WAVE; t.lineWidth = 6; t.lineCap = 'round';
+      for (const [x, y] of [[40, 60], [200, 140], [70, 230], [225, 285]]) { t.beginPath(); t.moveTo(x, y); t.quadraticCurveTo(x + 14, y - 15, x + 28, y); t.quadraticCurveTo(x + 42, y + 15, x + 56, y); t.stroke(); }
+      this.floorTile = { canvas: c, scale: 0.04 };
     }
     g.fillStyle = this.fill(this.floorTile); g.fillRect(0, 0, e.w, e.h);
   }
@@ -326,17 +330,21 @@ export class Renderer {
   hat(id, r) {
     const { g } = this;
     if (!HAT_ART[id]) return;
-    g.save(); g.translate(0, -0.1 - r * 0.92); g.scale(r, r); g.lineWidth = 0.2; g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = INK; HAT_ART[id](g); g.restore();
+    g.save(); g.translate(0, -0.1 - r * 0.8); g.scale(r, r); g.lineWidth = 0.2; g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = INK; HAT_ART[id](g); g.restore();
   }
 
   head(e, p, mine) {
     const { g, cam } = this, r = HEAD_R * (mine ? 1.12 : 1), c = tones(p.color);
     const pop = Math.min(1, (e.time - p.bornAt) * 4 + 0.2);
     g.save(); g.translate(p.ix, p.iy); g.scale(pop, pop);
-    g.fillStyle = 'rgba(28,35,64,.2)'; g.beginPath(); g.ellipse(0, r * 0.75, r * 1.05, r * 0.72, 0, 0, 7); g.fill();
-    const body = (dy, col, nose = col) => { g.save(); g.translate(0, dy); g.rotate(p.angle); g.fillStyle = nose; g.beginPath(); g.moveTo(r * 1.62, 0); g.lineTo(r * 0.72, -r * 0.62); g.lineTo(r * 0.72, r * 0.62); g.closePath(); g.fill(); g.fillStyle = col; roundRect(g, -r, -r, r * 2, r * 2, r * 0.62); g.fill(); g.restore(); };
-    body(0.42, c.dark); body(-0.1, mine ? '#ffffff' : c.light, mine ? c.dark : c.light);
-    if (mine) { g.save(); g.translate(0, -0.1); g.rotate(p.angle); g.fillStyle = c.main; roundRect(g, -r * 0.88, -r * 0.88, r * 1.76, r * 1.76, r * 0.52); g.fill(); g.restore(); }
+    g.fillStyle = 'rgba(8,20,40,.28)'; g.beginPath(); g.ellipse(0, r * 0.75, r * 1.2, r * 0.8, 0, 0, 7); g.fill();
+    // Boot von oben: Bug zeigt in Fahrtrichtung, die runde Flagge ist das Segel
+    const hull = (dy, k, col) => {
+      g.save(); g.translate(0, dy); g.rotate(p.angle); g.scale(r * k, r * k); g.fillStyle = col;
+      g.beginPath(); g.moveTo(1.9, 0); g.quadraticCurveTo(1.25, -0.98, 0.3, -1.04); g.lineTo(-0.9, -0.88); g.quadraticCurveTo(-1.3, -0.8, -1.3, 0); g.quadraticCurveTo(-1.3, 0.8, -0.9, 0.88); g.lineTo(0.3, 1.04); g.quadraticCurveTo(1.25, 0.98, 1.9, 0);
+      g.fill(); g.restore();
+    };
+    hull(0.42, 1, c.dark); hull(-0.1, 1, mine ? '#ffffff' : c.light); hull(-0.1, 0.84, mine ? c.main : c.dark);
     const b = flagBadge(p.flag, r * 1.5 * cam.scale * this.dpr);
     g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -0.1, r * 0.77, 0, 7); g.fill();
     if (b) g.drawImage(b, -r * 0.69, -0.1 - r * 0.69, r * 1.38, r * 1.38);
@@ -344,9 +352,9 @@ export class Renderer {
     g.restore();
     const px = 13 / cam.scale;
     g.font = `700 ${px}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = px * 0.3; g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineJoin = 'round';
+    g.lineWidth = px * 0.3; g.strokeStyle = 'rgba(16,35,63,.85)'; g.lineJoin = 'round';
     const y = p.iy + r + 0.75 + px * 0.65;
-    g.strokeText(p.name, p.ix, y); g.fillStyle = INK; g.fillText(p.name, p.ix, y);
+    g.strokeText(p.name, p.ix, y); g.fillStyle = '#fff'; g.fillText(p.name, p.ix, y);
   }
 
   /** Krone des Führenden mit seiner Flagge als Juwel. */
@@ -390,7 +398,7 @@ export class Renderer {
     if (this.miniVersion !== e.version) {
       this.miniVersion = e.version;
       const lut = new Uint32Array(e.players.length); // ABGR, little-endian
-      lut[0] = 0xfffaf5f3;
+      lut[0] = 0xff663a1b; // FLOOR
       e.players.forEach((p) => { if (p) { const [r, gg, b] = rgb(p.color); lut[p.id] = 0xff000000 | (b << 16) | (gg << 8) | r; } });
       const d = new Uint32Array(this.miniImg.data.buffer);
       for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++) d[i++] = lut[e.owner[y * 2 * e.w + x * 2]];
@@ -405,7 +413,7 @@ export class Renderer {
       if (p === me) { g.lineWidth = 5; g.strokeStyle = INK; g.stroke(); }
     }
     const hw = this.cw / this.cam.scale / 2, hh = this.ch / this.cam.scale / 2;
-    g.lineWidth = 3; g.strokeStyle = 'rgba(28,35,64,.4)'; g.strokeRect((this.cam.x - hw) * k, (this.cam.y - hh) * k, hw * 2 * k, hh * 2 * k);
+    g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.55)'; g.strokeRect((this.cam.x - hw) * k, (this.cam.y - hh) * k, hw * 2 * k, hh * 2 * k);
   }
 }
 

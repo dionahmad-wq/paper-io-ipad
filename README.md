@@ -1,8 +1,8 @@
-# Paper.io – iPad Edition
+# Wimpelo
 
-Eine Web-App im Stil von Paper.io, gebaut für das iPad im Querformat. Kein Framework, kein Build-Schritt: reines HTML, CSS und JavaScript (ES-Module).
+Erobere das Meer unter deiner Flagge: ein Gebietsspiel als Web-App, gebaut für das iPad im Querformat. Kein Framework, kein Build-Schritt: reines HTML, CSS und JavaScript (ES-Module).
 
-> Inoffizielles Fanprojekt, nicht mit den Rechteinhabern von Paper.io verbunden.
+> Der technische Projektname `paper-io-ipad` (Adresse, Speicherschlüssel) stammt aus der Anfangszeit. Er bleibt, damit Links und Spielstände weiter funktionieren.
 
 ## Starten
 
@@ -102,6 +102,7 @@ Steuerungsart und Lenkempfindlichkeit lassen sich in der Lobby (Regler-Symbol) u
 | `src/ui.js` | Onboarding, Lobby, Dialoge, HUD |
 | `src/input.js` | Touch- und Tastatursteuerung |
 | `src/account.js` | Konto per Passkey |
+| `tools/icon.svg` | Vorlage für das App-Symbol |
 | `src/ads.js` | Werbung vor dem Wiederbeleben (zurzeit Eigenwerbung, austauschbar) |
 | `src/shop.js` | Katalog, Münzen, Tagesgeschenk |
 | `src/net.js` | Online-Räume: Host rechnet, Gäste empfangen |

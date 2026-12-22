@@ -20,8 +20,8 @@ export const LEVELS = {
 };
 
 const BOT_NAMES = ['Baran', 'Leyla', 'Mika', 'Zana', 'Noor', 'Yusuf', 'Emma', 'Rojin', 'Luca', 'Sofia', 'Karim', 'Dilan', 'Jonas', 'Amira', 'Tariq', 'Hana',
-  'Mateo', 'Freya', 'Sam', 'Elif', 'Kenji', 'Zoé', 'Omar', 'Nina', 'Papierflieger', 'Kantenkratzer', 'Schnippschnapp', 'Eckensteher', 'Origami', 'Locher', 'Tacker', 'Büroklammer',
-  'FlächenFritz', 'Radiergummi', 'Zickzack', 'Lineal', 'Konfetti', 'Bastelkleber'];
+  'Mateo', 'Freya', 'Sam', 'Elif', 'Kenji', 'Zoé', 'Omar', 'Nina', 'Flaschenpost', 'Klabauter', 'Landratte', 'Seebär', 'Möwe', 'Leuchtturm', 'Ankerkette',
+  'Kombüse', 'Steuerbord', 'Windstärke 8', 'Krabbenkönig', 'Kajüte', 'Zickzack', 'Heringssalat'];
 const BOT_FLAGS = ['kurdistan', 'ps', 'de', 'tr', 'fr', 'it', 'es', 'br', 'jp', 'us', 'gb', 'ma', 'pl', 'se', 'nl', 'al', 'gr', 'ca', 'mx', 'in', 'kr', 'eg', 'at', 'ch', 'ua', 'pt',
   'ar', 'ng', 'za', 'au', 'sy', 'iq', 'lb', 'ir', 'xk', 'ba', 'hr', 'r-ca-qc', 'gb-sct', 'gb-wls', 'x-bayern', 'es-pv', 'x-amazigh', 'r-wiphala', 'x-pirate', 'x-peace', 'eu'];
 const BOT_PATTERNS = ['solid', 'solid', 'stripes', 'dots', 'checks', 'zigzag', 'waves', 'flag'];

@@ -188,7 +188,7 @@ export function init() {
   $('nShare').onclick = async () => {
     const url = `${location.origin}${location.pathname}?raum=${$('nShow').textContent}`;
     try {
-      if (navigator.share) await navigator.share({ title: 'Paper.io', text: `Spiel mit mir Paper.io! Raumcode: ${$('nShow').textContent}`, url });
+      if (navigator.share) await navigator.share({ title: 'Wimpelo', text: `Spiel mit mir Wimpelo! Raumcode: ${$('nShow').textContent}`, url });
       else { await navigator.clipboard.writeText(url); $('nShare').textContent = 'Link kopiert'; }
     } catch (e) { if (e.name !== 'AbortError') $('nShare').textContent = 'Teilen nicht möglich, nutze den Code'; }
   };
