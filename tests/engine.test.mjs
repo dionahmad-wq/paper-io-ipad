@@ -17,6 +17,7 @@ const drive = (e, p, pts, dt = 1 / 60) => {
   p.turn = 500;
   for (const [x, y] of pts) for (let i = 0; i < 2000 && p.alive && Math.hypot(x - p.x, y - p.y) > 0.4; i++) { p.target = Math.atan2(y - p.y, x - p.x); e.step(dt); }
 };
+const add2 = (e) => { const p = e.addPlayer({ name: 'B' }); e.spawn(p); return p; };
 const count = (e, p) => e.owner.reduce((n, o) => n + (o === p.id), 0);
 /** Kein nicht-eigener Bereich außer dem größten darf übrig bleiben. */
 const holes = (e, p) => {
@@ -120,6 +121,20 @@ test('Beute wird über die Linie des Gegners mit dem eigenen Gebiet verbunden', 
     assert.ok(a.alive && !b.alive); assert.equal(e.owner[38 * e.w + 55], a.id); assert.equal(e.owner[25 * e.w + 55], a.id, 'Linie gehört a');
     assert.equal(a.trail.length, 0, 'eigene Spur geschlossen'); assert.ok(linked(e, a), 'ein zusammenhängendes Gebiet'); assert.equal(a.cells, count(e, a));
   }
+});
+
+test('Niemand startet im Gebiet eines Menschen', () => {
+  const e = new Engine({ rng: seeded(3) }), me = add(e, 20, 100, { human: true });
+  for (let c = 0; c < e.n; c++) if (c % e.w < e.w * 0.4) e.claim(c, me); // 40 % der Arena
+  const mine = me.cells;
+  for (let i = 0; i < 200; i++) { const b = add2(e); if (!b.alive) break; }
+  assert.equal(me.cells, mine, 'keine einzige Zelle verloren');
+  for (let c = 0; c < e.n; c++) if (!e.owner[c]) e.claim(c, me); // jetzt ist gar nichts mehr frei
+  const full = me.cells, w = e.addPlayer({ name: 'W' }); assert.equal(e.spawn(w), false); assert.equal(me.cells, full);
+  for (let y = 60; y < 72; y++) for (let x = 200; x < 212; x++) { const c = y * e.w + x; if (e.owner[c]) { e.players[e.owner[c]].cells--; e.owner[c] = 0; } }
+  for (const q of e.players) if (q && q !== me) q.alive = false; // Testfiguren aus dem Weg
+  w.respawnAt = 0.01; for (let i = 0; i < 3; i++) e.step(1 / 60);
+  assert.ok(w.alive, 'nutzt die erste passende Lücke');
 });
 
 test('Große Zeitschritte überspringen keine Spur', () => {

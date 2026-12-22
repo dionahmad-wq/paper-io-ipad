@@ -38,7 +38,7 @@ Danach am Rechner <http://localhost:8080> öffnen.
 - Berührt jemand deine offene Spur, bist du raus. Das gilt auch für dich selbst.
 - Wer die Spur eines Gegners kreuzt, eliminiert ihn.
 - **Wer jemanden eliminiert, bekommt dessen ganzes Gebiet und die Linie, die er gelaufen ist.** Sie verbindet beide Gebiete; eine eigene offene Spur wird dabei mit geschlossen. Das gilt auch für Bots. Stirbt jemand an der eigenen Spur oder scheiden beide gleichzeitig aus, wird die Fläche frei.
-- Ist die Arena voll, steigen Neue mitten im größten Gebiet ein.
+- Neue Spieler und Bots starten nur auf freier Fläche, nie im Gebiet eines Menschen. Ist nichts frei, warten sie. Nur wenn ein Bot die Arena beherrscht, dürfen sie in dessen Gebiet starten.
 - Auf eigenem Gebiet bist du sicher.
 - **Der Rand ist nicht tödlich.** Du gleitest an ihm entlang, und er zählt beim Erobern als Mauer: Taschen zwischen deiner Spur und dem Rand gehören dir.
 - Verlierst du dein gesamtes Gebiet, scheidest du aus.

@@ -35,7 +35,7 @@ function build(preview) {
   me = engine.addPlayer({ ...profile(), human: !preview });
   engine.spawn(me);
   if (!preview && net) { bots = []; me.turn = ui.SENS[s.sens][1]; preloadFlag(me.flag); net.begin(engine); fillBots(); engine.drain(); return; }
-  const others = makeBots(preview ? 7 : s.bots, COLORS, me).map((b) => { preloadFlag(b.flag); const p = engine.addPlayer(b); engine.spawn(p); return p; });
+  const others = makeBots(preview ? 7 : s.bots, COLORS, me).map((b) => { preloadFlag(b.flag); const p = engine.addPlayer(b); enter(p); return p; });
   bots = others.map((p) => new Bot(engine, p, preview ? 'easy' : s.level));
   if (preview) bots.push(new Bot(engine, me, 'easy'));
   else me.turn = ui.SENS[s.sens][1];
@@ -55,10 +55,13 @@ function start() {
   if (!store.profile) { ui.openProfile(); return; }
   unlock(); $('dlgOver').hidden = $('dlgOnline').hidden = true;
   if (net?.role === 'guest') { if (!me.alive) net.respawn(); }
-  else if (net?.engine) { me.kills = 0; engine.spawn(me); }
+  else if (net?.engine) { me.kills = 0; enter(me); }
   else build(false);
   begin();
 }
+
+/** Einsteigen oder, wenn gerade nichts frei ist, auf den nächsten freien Platz warten. */
+function enter(p) { p.respawnAt = engine.spawn(p) ? 0 : engine.time + 1; }
 
 function begin() {
   run = { peak: 0, crown: 0, bestRank: 99, reason: '', t0: engine.time };
@@ -131,11 +134,11 @@ const hostEvents = {
     if (owner?.human) profile.color = free[0]; else if (owner) owner.color = free[0];
     g.player = engine.addPlayer(profile); g.player.turn = ui.SENS[profile.sens][1];
     preloadFlag(profile.flag);
-    fillBots(); engine.spawn(g.player);
+    fillBots(); enter(g.player);
     if (state !== 'lobby') ui.feed([g.player, 'ist dabei']);
   },
   leave(g) { if (g.player.alive) engine.kill(g.player, null, 'left'); else g.player.gone = true; setTimeout(() => { if (net?.engine) fillBots(); }, 200); },
-  spawn(g) { g.player.kills = 0; engine.spawn(g.player); },
+  spawn(g) { g.player.kills = 0; if (!g.player.respawnAt) enter(g.player); },
   sens(g) { g.player.turn = ui.SENS[g.profile.sens][1]; },
 };
 
@@ -262,6 +265,7 @@ function frame(now) {
   if (state !== 'lobby' && now - hudAt > 100) {
     hudAt = now;
     if (state === 'play') ui.hud(engine, me, mode() === 'time' ? ROUND - engine.time : null, run ? engine.time - run.t0 : 0);
+    if (net && state === 'play' && !me.alive && engine.time - run.t0 > 1.5) ui.tip('Die Arena ist gerade voll. Du steigst ein, sobald Platz frei wird.', 900);
     if (store.settings.map) renderer.mini($('mini'), engine, me);
   }
   // Ältere iPads: bei dauerhaft niedriger Bildrate einmalig die Auflösung senken

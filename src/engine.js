@@ -108,16 +108,35 @@ export class Engine {
       if (d > bestD) { bestD = d; best = { x, y }; }
       if (d > 75) break;
     }
-    return best || this.findInvasion();
+    return best || this.findGap() || this.findInvasion();
+  }
+
+  /** Zufall fand nichts: systematisch jede Lücke prüfen, in die eine Startfläche gerade noch passt. */
+  findGap() {
+    let best = null, bestD = 4;
+    for (let y = START_R; y < this.h - START_R; y += 2) for (let x = START_R; x < this.w - START_R; x += 2) {
+      let d = 1e9;
+      for (const q of this.players) if (q && q.alive) d = Math.min(d, Math.hypot(q.x - x, q.y - y));
+      if (d <= bestD) continue;
+      let free = true;
+      for (let dy = -START_R; free && dy <= START_R; dy++)
+        for (let dx = -START_R; dx <= START_R; dx++) {
+          const c = (y + dy) * this.w + x + dx;
+          if (dx * dx + dy * dy <= START_R * START_R + 3 && (this.owner[c] || this.trailOf[c])) { free = false; break; }
+        }
+      if (free) { bestD = d; best = { x, y }; }
+    }
+    return best;
   }
 
   /**
-   * Arena voll: Neueinsteiger landen mitten im größten Gebiet und stanzen dort ihre Startfläche heraus.
-   * Sonst könnte ein Riese alle anderen dauerhaft aussperren.
+   * Arena voll und der Größte ist ein BOT: Neueinsteiger stanzen dort ihre Startfläche heraus, sonst könnte
+   * ein Bot alle anderen dauerhaft aussperren. Gebiet von Menschen ist tabu, dort startet nie jemand;
+   * gibt es keinen freien Platz, wird alle zwei Sekunden erneut gesucht.
    */
   findInvasion() {
     const top = this.ranking()[0];
-    if (!top || top.cells < this.n * 0.15) return null;
+    if (!top || top.human || top.cells < this.n * 0.15) return null;
     let best = null, bestD = 14;
     const m = START_R + 2;
     for (let k = 0; k < 80; k++) {
@@ -182,7 +201,7 @@ export class Engine {
     for (const p of this.players) {
       if (!p) continue;
       if (p.alive) this.move(p, dt);
-      else if (p.respawnAt && this.time >= p.respawnAt) { if (this.spawn(p)) p.respawnAt = 0; else p.respawnAt = this.time + 2; }
+      else if (p.respawnAt && !p.gone && this.time >= p.respawnAt) { if (this.spawn(p)) p.respawnAt = 0; else p.respawnAt = this.time + 2; }
     }
     this.headContacts();
     this.resolve();
