@@ -126,8 +126,7 @@ const cases = {
   },
   async 'Ruhig: Fehler führt zur Basis, Zeigen-Steuerung'() {
     const { page: p, touch, get, state } = await open({ data: PROFILE, settings: { mode: 'calm', steer: 'point' } });
-    await p.tap('#play'); await state('play'); await touch('touchStart', 590, 60); await p.waitForTimeout(700);
-    const a = await get(() => __t().me.angle); assert.ok(Math.sin(a) < -0.4, 'Richtung Finger: ' + a);
+    await p.tap('#play'); await state('play'); await touch('touchStart', 590, 60); await p.waitForFunction(() => Math.sin(__t().me.angle) < -0.4, null, { timeout: 8000 }); // Richtung Finger
     await get(() => { const { me, engine: e } = __t(); e.kill(me, me, 'self'); }); await p.waitForTimeout(300);
     assert.deepEqual(await get(() => [__t().state, __t().me.alive]), ['play', true]);
   },
@@ -142,7 +141,7 @@ const cases = {
     const ms = await get(() => { const t = __t(); t.bots.push(new t.Bot(t.engine, t.me, 'hard')); for (let i = 0; i < 6000; i++) { for (const b of t.bots) b.update(); t.engine.step(1 / 60); for (const e of t.engine.drain()) if (e.type === 'kill') e.victim.respawnAt = t.engine.time + 3; }
       const s = performance.now(); for (let i = 0; i < 100; i++) t.renderer.draw(t.engine, t.me, 1, 0.016); return (performance.now() - s) / 100; });
     console.log(`  Zeichenaufwand (JS, ohne GPU): ${ms.toFixed(2)} ms pro Bild`); assert.ok(ms < 8);
-    await p.waitForTimeout(1500); assert.equal(await p.locator('#board li').count(), 5); assert.ok(await vis(p, '#mini'));
+    await p.waitForFunction(() => document.querySelectorAll('#board li').length === 5, null, { timeout: 10000 }); assert.ok(await vis(p, '#mini'));
     assert.ok(await get(() => __t().engine.leader)); assert.deepEqual(await overflow(p, '#hud button'), []);
     for (let i = 0; i < 3; i++) { await shot('partie-' + i); await p.waitForTimeout(700); }
   },

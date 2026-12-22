@@ -103,7 +103,9 @@ Steuerungsart und Lenkempfindlichkeit lassen sich in der Lobby (Regler-Symbol) u
 | `src/input.js` | Touch- und Tastatursteuerung |
 | `src/account.js` | Konto per Passkey |
 | `tools/icon.svg` | Vorlage für das App-Symbol |
-| `src/ads.js` | Werbung vor dem Wiederbeleben (zurzeit Eigenwerbung, austauschbar) |
+| `src/ads.js` | Eigenwerbung für den Shop vor dem Wiederbeleben. Fremde Werbung gibt es nirgends |
+| `src/platform.js` | Alles, was von der Plattform abhängt (Speicher, Einladungen); wird für CrazyGames ausgetauscht |
+| `tools/crazygames/` | Englische Texte und Plattformanbindung für CrazyGames |
 | `src/shop.js` | Katalog, Münzen, Tagesgeschenk |
 | `src/net.js` | Online-Räume: Host rechnet, Gäste empfangen |
 | `src/audio.js`, `src/storage.js` | Web-Audio-Klänge, `localStorage` |
@@ -141,3 +143,14 @@ git remote add origin https://github.com/<name>/paper-io-ipad.git
 ```bash
 git push -u origin main
 ```
+
+## CrazyGames-Fassung
+
+```bash
+node tools/build-crazygames.mjs                 # baut dist/wimpelo-crazygames.zip (englisch, mit SDK, ohne Werbung)
+node tests/crazygames.mjs                       # prüft sie mit nachgebautem SDK in allen vorgegebenen Größen
+node tools/crazygames-artwork.cjs covers        # Titelbilder, danach: landscape und portrait für die Videos (braucht ffmpeg)
+```
+
+Neue deutsche Texte brauchen einen Eintrag in `tools/crazygames/en.mjs`, sonst bricht der Bau mit einem Hinweis ab.
+Die Fassung fragt bewusst keine Werbung an: Spiele können dort nicht auswählen, welche Anzeigen laufen.

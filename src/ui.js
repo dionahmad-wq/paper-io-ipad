@@ -7,6 +7,7 @@ import { LEVELS } from './ai.js';
 import { COLORS, PATTERNS, patternTile, preview, tones } from './renderer.js';
 import { VERSION, store, save } from './storage.js';
 import * as account from './account.js';
+import { platform } from './platform.js';
 import { GIFT, ITEMS, KINDS, buy, fallback, giftReady, takeGift } from './shop.js';
 import { play, setSound } from './audio.js';
 import { cleanCode, validCode } from './net.js';
@@ -89,7 +90,7 @@ export function openProfile() {
   $('pTitle').textContent = first ? 'Willkommen!' : 'Profil bearbeiten';
   $('pIntro').textContent = first ? 'Wähle deinen Namen und deine Flagge.' : 'Name und Flagge gelten ab der nächsten Runde.';
   $('pSave').textContent = first ? 'Los geht’s' : 'Speichern';
-  document.querySelector('#dlgProfile [data-close]').hidden = first; $('pLogin').hidden = !first || !account.available();
+  document.querySelector('#dlgProfile [data-close]').hidden = first; if (!platform.portal) $('pLogin').hidden = !first || !account.available();
   const local = (navigator.language.split('-')[1] || navigator.language).toLowerCase();
   $('pName').value = store.profile?.name || ''; $('fSearch').value = ''; region = 'beliebt';
   showNameError(''); drawFlags();
@@ -167,15 +168,9 @@ export function init() {
   for (const i of document.querySelectorAll('[data-set]')) i.onchange = () => { s[i.dataset.set] = i.checked; save(); syncToggles(); play('tap'); };
   initProfile(); initShop(); initAccount();
   $('editProfile').onclick = () => { play('tap'); openProfile(); };
-  $('sVersion').textContent = `Version ${VERSION}`;
-  // Holt garantiert den neuesten Stand; Profil und Bestwerte liegen in localStorage und bleiben erhalten
-  $('sUpdate').onclick = async () => {
-    if (!navigator.onLine) { $('sUpdate').textContent = 'Kein Internet'; return; }
-    $('sUpdate').textContent = 'Wird geladen …';
-    try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch { /* ohne Service Worker genügt das Neuladen */ }
-    setTimeout(() => location.reload(), 1500);
-  };
+  if (!platform.portal) initUpdate();
   $('play').onclick = () => on.start();
+  $('online').hidden = !platform.online;
   $('online').onclick = () => { play('tap'); online('menu'); };
   $('nCreate').onclick = () => { play('tap'); on.create(); };
   $('nStart').onclick = () => on.start();
@@ -185,9 +180,9 @@ export function init() {
     if (validCode($('nCode').value)) on.join(cleanCode($('nCode').value)); else $('nErr').textContent = 'Der Code besteht aus 5 Buchstaben.';
   };
   $('nShare').onclick = async () => {
-    const url = `${location.origin}${location.pathname}?raum=${$('nShow').textContent}`;
     try {
-      if (navigator.share) await navigator.share({ title: 'Wimpelo', text: `Spiel mit mir Wimpelo! Raumcode: ${$('nShow').textContent}`, url });
+      const url = await platform.invite($('nShow').textContent);
+      if (navigator.share && !platform.portal) await navigator.share({ title: 'Wimpelo', text: `Spiel mit mir Wimpelo! Raumcode: ${$('nShow').textContent}`, url });
       else { await navigator.clipboard.writeText(url); $('nShare').textContent = 'Link kopiert'; }
     } catch (e) { if (e.name !== 'AbortError') $('nShare').textContent = 'Teilen nicht möglich, nutze den Code'; }
   };
@@ -205,7 +200,19 @@ export function init() {
 
 // ------------------------------------------------------------------ Konto
 
+/** Holt garantiert den neuesten Stand; Profil und Bestwerte liegen im Gerätespeicher und bleiben erhalten. */
+function initUpdate() {
+  $('sVersion').textContent = `Version ${VERSION}`;
+  $('sUpdate').onclick = async () => {
+    if (!navigator.onLine) { $('sUpdate').textContent = 'Kein Internet'; return; }
+    $('sUpdate').textContent = 'Wird geladen …';
+    try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch { /* ohne Service Worker genügt das Neuladen */ }
+    setTimeout(() => location.reload(), 1500);
+  };
+}
+
 function syncAccount(note = '') {
+  if (platform.portal) return; // dort speichert das Portal
   const a = store.account, due = account.dirty();
   $('account').textContent = a ? (due ? 'Konto: jetzt sichern' : 'Konto: gesichert') : 'Konto anlegen';
   $('account').classList.toggle('due', due);
@@ -222,6 +229,7 @@ function syncAccount(note = '') {
 }
 
 function initAccount() {
+  if (platform.portal) return;
   let busy = false;
   /** Führt eine Kontoaktion aus; `after` entscheidet, ob neu geladen wird. Fehler landen als Text im Dialog. */
   const run = async (job, done, reload) => {

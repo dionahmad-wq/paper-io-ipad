@@ -1,5 +1,5 @@
 /**
- * TOUCH-STEUERUNG (iPad zuerst) plus Tastatur für Tests am Desktop.
+ * STEUERUNG: Touch (iPad zuerst), Maus und Tastatur.
  *
  * Alle Modi liefern nur eine Wunschrichtung in Radiant. Die Engine dreht den Kopf mit begrenzter
  * Drehrate dorthin; ein Zittern des Fingers wird dadurch automatisch weggefiltert.
@@ -9,7 +9,7 @@
  *           und man muss nie auf den Bildschirm schauen, um die Mitte wiederzufinden.
  *   swipe   Wischen: derselbe Mechanismus mit sehr kurzem Seil. Es zählt die Richtung, in die sich der
  *           Finger zuletzt bewegt hat; Loslassen behält die Richtung bei.
- *   point   Zeigen: Der Kopf fährt auf den Finger zu.
+ *   point   Zeigen: Der Kopf fährt auf den Finger zu. Mit der Maus genügt es, sie zu bewegen.
  *
  * Es zählt immer nur ein Finger (der zuletzt aufgesetzte), aufliegende Handballen stören also nicht dauerhaft.
  */
@@ -23,10 +23,12 @@ export class Input {
     this.keys = new Set(); this.stickEl = stickEl; this.knob = stickEl.firstElementChild;
     canvas.addEventListener('pointerdown', (e) => this.down(e));
     addEventListener('pointermove', (e) => this.moveTo(e));
-    for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (e.pointerId === this.id) this.release(); });
+    for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (e.pointerId === this.id && !(this.mode === 'point' && e.pointerType === 'mouse')) this.release(); });
     addEventListener('keydown', (e) => {
-      if (!this.active || !KEYS[e.code] || e.target.tagName === 'INPUT') return;
-      this.keys.add(e.code); e.preventDefault(); this.fromKeys();
+      if (!KEYS[e.code] || e.target.tagName === 'INPUT') return;
+      e.preventDefault(); // Pfeiltasten sollen nie die umgebende Seite scrollen
+      if (!this.active) return;
+      this.keys.add(e.code); this.release(); this.fromKeys();
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); if (this.active) this.fromKeys(); });
     addEventListener('blur', () => { this.keys.clear(); this.release(); });
@@ -59,6 +61,7 @@ export class Input {
   }
 
   moveTo(e) {
+    if (this.mode === 'point' && this.active && e.pointerType === 'mouse' && !this.keys.size) this.id = e.pointerId; // Maus lenkt ohne Klick
     if (e.pointerId !== this.id) return;
     this.x = e.clientX; this.y = e.clientY;
     if (this.mode === 'point') return;

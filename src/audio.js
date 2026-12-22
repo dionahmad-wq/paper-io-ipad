@@ -1,11 +1,13 @@
 /** Kleine Web-Audio-Klänge ohne Dateien. iOS erlaubt Ton erst nach einer Berührung, daher unlock(). */
 let ctx = null, out = null, on = true;
+const muted = new Set(); // Gründe, aus denen es unabhängig von der Einstellung still ist (Werbung, Portal)
 
 export const setSound = (v) => { on = v; };
+export function setMuted(why, v) { muted[v ? 'add' : 'delete'](why); if (out) out.gain.value = muted.size ? 0 : 0.32; }
 export function unlock() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
-  if (!ctx) { ctx = new AC(); out = ctx.createGain(); out.gain.value = 0.32; out.connect(ctx.destination); }
+  if (!ctx) { ctx = new AC(); out = ctx.createGain(); out.gain.value = muted.size ? 0 : 0.32; out.connect(ctx.destination); }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
 
@@ -34,4 +36,4 @@ const SOUNDS = {
   tick: () => tone(880, 860, 0.06, { type: 'square', vol: 0.12 }),
   win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.34, { at: i * 0.1, vol: 0.34 })),
 };
-export function play(name, arg = 0) { if (on && ctx && ctx.state === 'running') SOUNDS[name](arg); }
+export function play(name, arg = 0) { if (on && !muted.size && ctx && ctx.state === 'running') SOUNDS[name](arg); }

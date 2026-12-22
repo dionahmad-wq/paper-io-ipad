@@ -10,6 +10,8 @@ import { preview } from './renderer.js';
 
 const $ = (id) => document.getElementById(id), SECONDS = 5;
 
+export const revivePrice = 0; // zusätzlich zum Ansehen
+
 export function rewardedAd() {
   const list = ITEMS.filter((i) => !store.owned.includes(i.key)), item = (list.length ? list : ITEMS)[(Math.random() * (list.length || ITEMS.length)) | 0];
   $('adName').textContent = item.name;

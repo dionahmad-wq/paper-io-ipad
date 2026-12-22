@@ -200,6 +200,14 @@ input[type=checkbox]:checked::after { transform: translateX(20px); }
 }
 @media (max-width: 1060px) { #lobby { grid-template-columns: 236px 1fr 310px; gap: 14px; } .sheet.wide { grid-template-columns: 260px 1fr; gap: 20px; } }
 @media (max-height: 520px) { .bunting { display: none; } h1 { font-size: 38px; } #play { height: 58px; font-size: 22px; } #mini { width: 112px; height: 80px; } #board li:nth-child(n+4) { display: none; } }
+/* Sehr flache Fenster (kleines Browserfenster, Handy quer): Dialoge kompakt, damit der Schließen-Knopf ohne Scrollen da ist */
+@media (max-height: 520px) {
+  .veil { padding: calc(8px + var(--st)) calc(12px + var(--sr)) calc(8px + var(--sb)) calc(12px + var(--sl)); }
+  .sheet { padding: 14px 18px; gap: 7px; border-radius: 22px; } h2 { font-size: 21px; } .btn { min-height: 42px; } .actions, .stack { margin-top: 2px; gap: 8px; }
+  .sheet .seg button { min-height: 34px; } .toggles { margin-top: 0; } .toggles label { min-height: 41px; } .chips button { min-height: 32px; } .flag.big { width: 84px; margin-top: 2px; } .pLeft { gap: 6px; }
+  input:not([type=checkbox]) { height: 42px; } .search svg { top: 9px; } .result strong { font-size: 44px; } .code { font-size: 42px; padding: 6px 0 6px .14em; }
+  #hPreview { width: auto; height: 124px; align-self: center; } #hName { margin-top: 0; font-size: 17px; } #hHint { min-height: 0; font-size: 13px; } .pLeft .actions { padding-top: 2px; } #dlgOnline section { gap: 8px; }
+}
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.98); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

@@ -9,12 +9,13 @@ import { Engine, WIN_SHARE } from './engine.js';
 import { Bot, makeBots } from './ai.js';
 import { COLORS, Renderer, tones } from './renderer.js';
 import { Input } from './input.js';
-import { preloadFlag } from './flags.js';
+import { hasFlag, preloadFlag } from './flags.js';
 import { play, unlock } from './audio.js';
-import { rewardedAd } from './ads.js';
+import { revivePrice, rewardedAd } from './ads.js';
+import { platform } from './platform.js';
 import { save, store } from './storage.js';
 import { WIN_ARENA, WIN_TIME, reward } from './shop.js';
-import { Guest, Host, SLOTS, cleanCode, netError, validCode } from './net.js';
+import { Guest, Host, MAX_HUMANS, SLOTS, cleanCode, netError, validCode } from './net.js';
 import * as ui from './ui.js';
 
 const STEP = 1 / 60, ROUND = 180, CROWN_MIN = 5;
@@ -48,7 +49,7 @@ function build(preview) {
 
 function toLobby() {
   if (run) finish();
-  net?.close(); net = null; ui.room(null);
+  net?.close(); if (net) platform.room(null); net = null; ui.room(null); platform.playing(false);
   for (const d of ['dlgPause', 'dlgOver', 'dlgSettings', 'dlgOnline']) $(d).hidden = true;
   state = 'lobby'; run = null; input.setActive(false);
   build(true); ui.refreshLobby(); ui.setScreen('lobby');
@@ -70,15 +71,15 @@ function begin() {
   run = { peak: 0, crown: 0, bestRank: 99, reason: '', t0: engine.time };
   input.mode = store.settings.steer; input.clear(); input.setActive(true);
   document.activeElement?.blur();
-  state = 'play'; ui.resetHud(); ui.setScreen('play'); play('start');
+  state = 'play'; platform.playing(true); ui.resetHud(); ui.setScreen('play'); play('start');
   if (!store.hinted) { ui.tip(ui.steerHint()); store.hinted = true; save(); }
 }
 
 function pause(quit = false) {
   if (state !== 'play') { if (state === 'pause') ui.pauseDialog(quit, net?.role); return; }
-  state = 'pause'; input.setActive(false); ui.pauseDialog(quit, net?.role);
+  state = 'pause'; platform.playing(false); input.setActive(false); ui.pauseDialog(quit, net?.role);
 }
-function resume() { if (state !== 'pause') return; ui.close('dlgPause'); input.mode = store.settings.steer; input.clear(); input.setActive(true); state = 'play'; }
+function resume() { if (state !== 'pause') return; ui.close('dlgPause'); input.mode = store.settings.steer; input.clear(); input.setActive(true); state = 'play'; platform.playing(true); }
 
 /** Nach der Werbung geht dieselbe Runde weiter: Gebiet, Kills und Zeit bleiben. */
 async function revive() {
@@ -89,11 +90,11 @@ async function revive() {
   if (state !== 'over') return;
   if (!ok) { second = s; return; }
   if (!engine.revive(me, s.cells)) me.respawnAt = engine.time + 1;
-  Object.assign(store.best, s.best); store.coins = s.coins; save(); // die Runde läuft weiter und wird erst am Ende gewertet
+  Object.assign(store.best, s.best); store.coins = s.coins - revivePrice; save(); // die Runde läuft weiter und wird erst am Ende gewertet
   run = { ...s.run, title: '', revived: true };
   $('dlgOver').hidden = true;
   input.mode = store.settings.steer; input.clear(); input.setActive(true);
-  state = 'play'; ui.resetHud(); play('start');
+  state = 'play'; platform.playing(true); ui.resetHud(); play('start');
 }
 
 /** Bestwerte fortschreiben. „Ruhig“ zählt nur für die Spielzeit, dort kann man ja nicht verlieren. */
@@ -112,7 +113,7 @@ function finish() {
 function gameOver(title, reason, delay, share) {
   if (state !== 'play' && !(net && state === 'pause')) return; // online kann es einen auch in der Pause erwischen
   $('dlgPause').hidden = $('dlgSettings').hidden = true;
-  state = 'dying'; input.setActive(false); overAt = delay;
+  state = 'dying'; platform.playing(false); if (run.bonus) platform.celebrate(); input.setActive(false); overAt = delay;
   Object.assign(run, { title, reason, share });
 }
 
@@ -145,7 +146,7 @@ function fillBots() {
 }
 
 const hostEvents = {
-  count: (n) => ui.onlineCount(n),
+  count(n) { ui.onlineCount(n); platform.room(net.code, n < MAX_HUMANS); },
   join(g) {
     // Wunschfarbe, wenn kein Mensch sie hat; ein Bot mit derselben Farbe weicht aus
     const here = engine.players.filter((p) => p && !p.gone), used = new Set(here.map((p) => p.color));
@@ -165,7 +166,7 @@ const hostEvents = {
 async function createRoom() {
   unlock(); ui.online('busy', { text: 'Raum wird erstellt …' });
   const n = net = new Host(hostEvents);
-  try { const code = await n.open(); if (net !== n) { n.close(); return; } ui.room(code); ui.onlineCount(1); ui.online('host', { code }); }
+  try { const code = await n.open(); if (net !== n) { n.close(); return; } ui.room(code); platform.room(code); ui.onlineCount(1); ui.online('host', { code }); }
   catch (e) { if (net === n) { net = null; ui.online('menu', { text: netError(e) }); } }
 }
 
@@ -175,7 +176,7 @@ async function joinRoom(code) {
     wait: () => ui.online('busy', { text: 'Verbunden! Die Runde beginnt, sobald der Host startet.' }),
     ready(e, mine) {
       engine = e; me = mine; bots = []; renderer.reset();
-      $('dlgOnline').hidden = true; ui.room(code); begin();
+      $('dlgOnline').hidden = true; ui.room(code); platform.room(code); begin();
     },
     stall: (v) => { if (v) ui.tip('Verbindung stockt oder der Host hat das Spiel verlassen …', 1600); },
     end(text) { if (net !== n) return; toLobby(); ui.online('menu', { text, code }); },
@@ -185,10 +186,12 @@ async function joinRoom(code) {
 }
 
 /** Einladungslink (?raum=CODE): Code vorausfüllen, beitreten bleibt ein bewusster Tipp. */
-let invite = new URLSearchParams(location.search).get('raum');
+let invite = platform.invited;
 function offerRoom() {
   if (!invite || !validCode(invite)) return;
-  ui.online('menu', { code: cleanCode(invite) }); invite = null; history.replaceState(null, '', location.pathname);
+  const code = cleanCode(invite); invite = null;
+  if (platform.portal) { joinRoom(code); return; } // dort war schon der Klick auf die Einladung die Entscheidung
+  ui.online('menu', { code }); history.replaceState(null, '', location.pathname);
 }
 
 // ------------------------------------------------------------------ Ereignisse der Engine
@@ -282,7 +285,7 @@ function frame(now) {
   } else if (running) { acc += dt; while (acc >= STEP) { tick(); acc -= STEP; } if (net?.engine) net.flush(); }
   if (state === 'dying' && (overAt -= dt) <= 0) {
     second = run.lost && !run.revived && !net ? { cells: run.lost, run: { ...run }, best: { ...store.best }, coins: store.coins } : null;
-    const r = finish(); state = 'over'; if (r.bestRank > 11) r.bestRank = engine.players.length - 1; ui.overDialog(r, !!second);
+    const r = finish(); state = 'over'; if (r.bestRank > 11) r.bestRank = engine.players.length - 1; ui.overDialog(r, !!second && second.coins >= revivePrice);
   }
 
   const k = acc / STEP, view = running ? dt : 0;
@@ -318,10 +321,13 @@ addEventListener('keydown', (e) => {
   if (!$('dlgSettings').hidden) ui.close('dlgSettings'); else if (state === 'play') pause(); else if (state === 'pause') resume();
 });
 
+if (!store.profile && platform.guest) { store.profile = { ...platform.guest, flag: hasFlag(platform.guest.flag) ? platform.guest.flag : 'un' }; save(); }
 ui.init();
 build(true);
-if (!store.profile) ui.openProfile(); else offerRoom();
+if (!store.profile) ui.openProfile(); else if (platform.instantRoom && !invite) createRoom(); else offerRoom();
 requestAnimationFrame(frame);
+platform.onJoin((code) => { if (validCode(code)) { toLobby(); joinRoom(cleanCode(code)); } });
+platform.loaded();
 
 // Offline-Cache gibt es nur in sicheren Kontexten (HTTPS oder localhost), nicht über http im LAN.
-if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!platform.portal && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
