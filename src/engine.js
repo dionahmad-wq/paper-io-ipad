@@ -513,6 +513,26 @@ export class Engine {
     }
   }
 
+  /** Wiederbeleben: `cells` ist das Gebiet von vor dem Ausscheiden (kill-Ereignis). Leer = neuer Start auf freier Fläche. */
+  revive(p, cells) {
+    if (p.alive) return false;
+    if (!cells.length) return this.spawn(p);
+    for (const c of cells) this.claim(c, p);
+    // Startplatz: tief im eigenen Gebiet und weit weg von allen Köpfen
+    let best = cells[0], bs = -1;
+    for (let k = 0; k < 150; k++) {
+      const c = cells[(this.rng() * cells.length) | 0], x = c % this.w, y = (c / this.w) | 0;
+      let d = 40;
+      for (const q of this.players) if (q && q.alive) d = Math.min(d, Math.hypot(q.x - x, q.y - y));
+      let deep = 0;
+      while (deep < 8 && [[deep + 1, 0], [-deep - 1, 0], [0, deep + 1], [0, -deep - 1]].every(([dx, dy]) => x + dx >= 0 && y + dy >= 0 && x + dx < this.w && y + dy < this.h && this.owner[c + dy * this.w + dx] === p.id)) deep++;
+      if (d + deep * 3 > bs) { bs = d + deep * 3; best = c; }
+    }
+    this.spawn(p, { x: best % this.w, y: (best / this.w) | 0 });
+    for (const q of this.players) if (q && q !== p && q.alive && q.cells <= 0) this.kill(q, p, 'swallow');
+    return true;
+  }
+
   resolve() {
     if (!this.pending.length) return;
     const list = this.pending; this.pending = [];

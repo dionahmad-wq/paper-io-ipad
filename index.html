@@ -190,7 +190,15 @@
   <dl class="stats three"><div><dt>Kills</dt><dd id="oKills"></dd></div><div><dt>Dauer</dt><dd id="oTime"></dd></div><div><dt>Bester Platz</dt><dd id="oRank"></dd></div></dl>
   <p class="crown"><svg><use href="#i-crown"/></svg><span id="oCrown"></span></p>
   <p class="crown coins"><svg><use href="#i-coin"/></svg><span><b id="oCoins"></b><small id="oWhy"></small></span></p>
+  <button class="btn gift" id="oRevive" data-act="revive">Wiederbeleben (Werbung ansehen)</button>
   <div class="actions"><button class="btn main" data-act="again">Nochmal spielen</button><button class="btn soft" data-act="lobby">Zur Lobby</button></div>
+</div></div>
+
+<div class="veil" id="dlgAd" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="adName">
+  <p class="adTag">Werbung</p>
+  <canvas id="adPicture" width="840" height="560" aria-hidden="true"></canvas>
+  <h2 id="adName"></h2><p id="adText"></p>
+  <div class="actions"><button class="btn main" id="adGo"></button><button class="btn soft" id="adSkip">Abbrechen</button></div>
 </div></div>
 
 <div id="portrait" role="alert"><svg><use href="#i-rotate"/></svg><h2>Bitte drehe dein iPad</h2><p>Paper.io wird im Querformat gespielt.</p></div>

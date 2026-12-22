@@ -166,6 +166,14 @@ test('100 % sind erreichbar: einmal am Rand entlang, letzte Reste fallen zu', ()
   assert.equal(e.share(me), 1); assert.equal(count(e, me), e.n); assert.ok(me.alive && !b.alive); assert.equal(e.leader, me);
 });
 
+test('Wiederbeleben gibt genau das alte Gebiet zurück', () => {
+  const e = make(), me = add(e, 15, 12, { human: true }), b = add(e, 50, 35), had = me.cells;
+  e.kill(me, b, 'cut'); e.step(1 / 60); const ev = e.drain().find((x) => x.type === 'kill');
+  assert.ok(!me.alive); assert.equal(ev.cells.length, had); assert.equal(count(e, me), 0);
+  assert.ok(e.revive(me, ev.cells)); assert.ok(me.alive); assert.ok(me.cells >= had); assert.equal(me.cells, count(e, me)); assert.equal(b.cells, count(e, b));
+  assert.equal(e.owner[me.cell], me.id); e.step(1 / 60); assert.ok(me.alive); assert.equal(e.revive(me, ev.cells), false);
+});
+
 test('Große Zeitschritte überspringen keine Spur', () => {
   const e = make(), a = add(e, 20, 8), b = add(e, 10, 25);
   a.speedMul = b.speedMul = 0.0001; b.speedMul = 1; drive(e, b, [[60, 25]]); b.speedMul = 0.0001; a.speedMul = 1;

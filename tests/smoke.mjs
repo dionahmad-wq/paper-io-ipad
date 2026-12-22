@@ -107,6 +107,19 @@ const cases = {
     await p.tap('#account'); await p.tap('#aLogout'); await p.waitForTimeout(300); // unverändert gesichert: Abmelden braucht keine Bestätigung
     await p.waitForFunction(() => window.__t); await p.waitForSelector('#pLogin'); await p.tap('#pLogin'); await note('Abgebrochen'); assert.deepEqual(await data(), {});
   },
+  async 'Wiederbeleben: Werbung, Gebiet zurück, nur einmal'() {
+    const { page: p, shot, get, state } = await open({ data: { ...PROFILE, coins: 100 } });
+    const saved = () => get(() => { const s = JSON.parse(localStorage['paper-io-ipad:v1']); return [s.coins, s.best.games, s.best.kills]; });
+    await p.tap('#play'); await state('play');
+    const had = await get(() => { const { me, engine: e } = __t(); e.clearTrail(me); for (let i = 0; i < 6000; i++) e.claim(i, me); me.kills = 2; e.kill(me, e.players.find((q) => q && q !== me && q.alive), 'cut'); return me.cells; });
+    await state('over'); assert.equal((await saved())[1], 1); await p.waitForTimeout(400); await shot('wiederbeleben'); assert.deepEqual(await overflow(p, '#dlgOver button'), []);
+    await p.tap('#oRevive'); await p.waitForTimeout(400); assert.ok(await p.isDisabled('#adGo')); await shot('werbung'); await p.tap('#adSkip'); assert.ok(await vis(p, '#oRevive'), 'Abbrechen gibt nichts, nimmt aber auch nichts');
+    await p.tap('#oRevive'); await p.waitForSelector('#adGo:not([disabled])', { timeout: 9000 }); await p.tap('#adGo'); await state('play');
+    const now = await get(() => [__t().me.alive, __t().me.cells, __t().me.kills]); assert.ok(now[0] && now[1] >= had * 0.97, String(now)); assert.equal(now[2], 2);
+    assert.deepEqual(await saved(), [100, 0, 0], 'Runde läuft weiter, noch nichts gewertet');
+    await get(() => { const { me } = __t(); __t().engine.kill(me, me, 'self'); }); await state('over'); assert.ok(!(await vis(p, '#oRevive'))); const end = await saved(); assert.equal(end[1], 1); assert.ok(end[0] >= 110);
+    await p.tap('[data-act=again]'); await state('play'); await get(() => { const { me, engine: e } = __t(); e.kill(me, me, 'self'); }); await state('over'); assert.ok(await vis(p, '#oRevive'), 'neue Runde, neue Chance');
+  },
   async 'Zeit-Modus endet mit Platzierung (1024×690)'() {
     const { page: p, shot, state } = await open({ w: 1024, h: 690, round: 4, data: PROFILE, settings: { mode: 'time', bots: 10 } });
     assert.deepEqual(await overflow(p, '#lobby button'), []); await shot('lobby-klein');

@@ -30,7 +30,7 @@ export const pct = (v) => (v * 100).toFixed(1).replace('.', ',') + ' %';
 export const clock = (s) => { s = Math.max(0, Math.floor(s)); return `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}`; };
 const longTime = (s) => (s < 60 ? `${s | 0} s` : s < 3600 ? `${(s / 60) | 0} min` : `${(s / 3600) | 0} h ${((s % 3600) / 60) | 0} min`);
 
-export const on = { create() {}, join() {}, start() {}, resume() {}, lobby() {}, pause() {}, quit() {}, changed() {} };
+export const on = { revive() {}, create() {}, join() {}, start() {}, resume() {}, lobby() {}, pause() {}, quit() {}, changed() {} };
 
 // ------------------------------------------------------------------ Name
 
@@ -360,7 +360,8 @@ export function pauseDialog(quit, role) {
   if ($('dlgPause').hidden) open('dlgPause');
 }
 
-export function overDialog(r) {
+export function overDialog(r, revivable) {
+  $('oRevive').hidden = !revivable;
   $('oTitle').textContent = r.title; $('oReason').textContent = r.reason;
   $('oShare').textContent = pct(r.share); $('oRecord').hidden = !r.record;
   $('oKills').textContent = r.kills; $('oTime').textContent = clock(r.seconds); $('oRank').textContent = `${r.bestRank}.`;

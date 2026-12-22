@@ -155,6 +155,9 @@ input[type=checkbox]:checked::after { transform: translateX(20px); }
 #account { position: relative; }
 #account.due::after { content: ""; position: absolute; right: -3px; top: -3px; width: 16px; height: 16px; border-radius: 50%; background: #e0304a; border: 3px solid #fff; }
 
+#adPicture { width: 100%; aspect-ratio: 3/2; border-radius: 18px; display: block; }
+.adTag { font-size: 14px; font-weight: 700; }
+
 /* ---------- HUD ---------- */
 .score small { display: block; font-size: 14px; font-weight: 650; color: var(--muted); margin-top: 3px; }
 #hud > * { position: absolute; }

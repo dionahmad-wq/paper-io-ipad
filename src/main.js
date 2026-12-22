@@ -11,6 +11,7 @@ import { COLORS, Renderer, tones } from './renderer.js';
 import { Input } from './input.js';
 import { preloadFlag } from './flags.js';
 import { play, unlock } from './audio.js';
+import { rewardedAd } from './ads.js';
 import { save, store } from './storage.js';
 import { WIN_ARENA, WIN_TIME, reward } from './shop.js';
 import { Guest, Host, SLOTS, cleanCode, netError, validCode } from './net.js';
@@ -23,6 +24,7 @@ const input = new Input($('game'), $('stick'));
 const portrait = matchMedia('(orientation: portrait)');
 
 let state = 'lobby', engine, me, bots = [], acc = 0, last = 0, hudAt = 0, overAt = 0, run = null;
+let second = null; // zweite Chance: { cells, run, best, coins } nach dem Ausscheiden, einmal je Runde
 let net = null; // Host | Guest | null (allein)
 const mode = () => (net ? 'classic' : store.settings.mode); // online gibt es genau eine Spielart: Endlos-Arena
 
@@ -77,6 +79,22 @@ function pause(quit = false) {
   state = 'pause'; input.setActive(false); ui.pauseDialog(quit, net?.role);
 }
 function resume() { if (state !== 'pause') return; ui.close('dlgPause'); input.mode = store.settings.steer; input.clear(); input.setActive(true); state = 'play'; }
+
+/** Nach der Werbung geht dieselbe Runde weiter: Gebiet, Kills und Zeit bleiben. */
+async function revive() {
+  const s = second;
+  if (!s || state !== 'over') return;
+  play('tap'); second = null; // Doppeltipp
+  const ok = await rewardedAd();
+  if (state !== 'over') return;
+  if (!ok) { second = s; return; }
+  if (!engine.revive(me, s.cells)) me.respawnAt = engine.time + 1;
+  Object.assign(store.best, s.best); store.coins = s.coins; save(); // die Runde läuft weiter und wird erst am Ende gewertet
+  run = { ...s.run, title: '', revived: true };
+  $('dlgOver').hidden = true;
+  input.mode = store.settings.steer; input.clear(); input.setActive(true);
+  state = 'play'; ui.resetHud(); play('start');
+}
 
 /** Bestwerte fortschreiben. „Ruhig“ zählt nur für die Spielzeit, dort kann man ja nicht verlieren. */
 function finish() {
@@ -202,7 +220,7 @@ function handle(ev) {
     if (v === me) {
       ui.feed([by === v ? 'Eigene Spur berührt' : by, ...(by === v ? [] : [' → ', v])]);
       play('death'); renderer.kick(1);
-      if (engine.gentle) { me.respawnAt = engine.time + 1.2; ui.tip('Dein Gebiet wurde erobert. Du startest neu.', 2600); } else gameOver('Game Over', REASONS[ev.reason](by), 1.15, ev.share);
+      if (engine.gentle) { me.respawnAt = engine.time + 1.2; ui.tip('Dein Gebiet wurde erobert. Du startest neu.', 2600); } else { if (run) run.lost = ev.cells; gameOver('Game Over', REASONS[ev.reason](by), 1.15, ev.share); }
     } else {
       ui.feed(by === v ? [v, 'traf die eigene Spur'] : [by, crash ? '×' : '→', v], by === me);
       if (by === me) { play('kill'); renderer.kick(0.5); renderer.float(ev.x, ev.y, ev.heir && ev.share > 0.0005 ? `Kill! +${ui.pct(ev.share)}` : 'Kill!', tones(me.color).dark); }
@@ -262,7 +280,10 @@ function frame(now) {
     if (!net) return; // Verbindung endete beim Einspielen
     track(dt);
   } else if (running) { acc += dt; while (acc >= STEP) { tick(); acc -= STEP; } if (net?.engine) net.flush(); }
-  if (state === 'dying' && (overAt -= dt) <= 0) { const r = finish(); state = 'over'; if (r.bestRank > 11) r.bestRank = engine.players.length - 1; ui.overDialog(r); }
+  if (state === 'dying' && (overAt -= dt) <= 0) {
+    second = run.lost && !run.revived && !net ? { cells: run.lost, run: { ...run }, best: { ...store.best }, coins: store.coins } : null;
+    const r = finish(); state = 'over'; if (r.bestRank > 11) r.bestRank = engine.players.length - 1; ui.overDialog(r, !!second);
+  }
 
   const k = acc / STEP, view = running ? dt : 0;
   renderer.follow(engine, me.px + (me.x - me.px) * k, me.py + (me.y - me.py) * k, engine.share(me), dt, state === 'lobby' ? 1.25 : 1);
@@ -281,7 +302,7 @@ function frame(now) {
 // ------------------------------------------------------------------ Verdrahtung
 
 Object.assign(ui.on, {
-  start, resume, create: createRoom, join: joinRoom, pause: () => { play('tap'); pause(); }, quit: () => { play('tap'); pause(true); }, lobby: () => { play('tap'); toLobby(); },
+  start, resume, revive, create: createRoom, join: joinRoom, pause: () => { play('tap'); pause(); }, quit: () => { play('tap'); pause(true); }, lobby: () => { play('tap'); toLobby(); },
   changed(k) {
     if (state === 'lobby') { if (!k) { build(true); offerRoom(); } else Object.assign(me, profile()); } // Farbe/Muster sofort in der Vorschau
     else if (k === 'sens') { me.turn = ui.SENS[store.settings.sens][1]; if (net?.role === 'guest') net.send({ k: 'sens', sens: store.settings.sens }); }

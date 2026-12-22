@@ -38,6 +38,7 @@ Danach am Rechner <http://localhost:8080> öffnen.
 - Berührt ein Gegner deine offene Spur, bist du raus. Über deine eigene Spur darfst du fahren.
 - Wer die Spur eines Gegners kreuzt, eliminiert ihn.
 - **Wer jemanden eliminiert, bekommt dessen ganzes Gebiet und die Linie, die er gelaufen ist.** Sie verbindet beide Gebiete; eine eigene offene Spur wird dabei mit geschlossen. Das gilt auch für Bots. Scheiden beide gleichzeitig aus, wird die Fläche frei.
+- Allein kannst du dich nach dem Ausscheiden einmal pro Runde wiederbeleben. Nach kurzer Werbung bekommst du dein Gebiet zurück; Kills und Zeit laufen weiter.
 - Neue Spieler und Bots starten nur auf freier Fläche, nie im Gebiet eines Menschen. Ist nichts frei, warten sie. Nur wenn ein Bot die Arena beherrscht, dürfen sie in dessen Gebiet starten.
 - Auf eigenem Gebiet bist du sicher.
 - **Der Rand ist nicht tödlich.** Du gleitest an ihm entlang, und er zählt beim Erobern als Mauer: Taschen zwischen deiner Spur und dem Rand gehören dir.
@@ -101,6 +102,7 @@ Steuerungsart und Lenkempfindlichkeit lassen sich in der Lobby (Regler-Symbol) u
 | `src/ui.js` | Onboarding, Lobby, Dialoge, HUD |
 | `src/input.js` | Touch- und Tastatursteuerung |
 | `src/account.js` | Konto per Passkey |
+| `src/ads.js` | Werbung vor dem Wiederbeleben (zurzeit Eigenwerbung, austauschbar) |
 | `src/shop.js` | Katalog, Münzen, Tagesgeschenk |
 | `src/net.js` | Online-Räume: Host rechnet, Gäste empfangen |
 | `src/audio.js`, `src/storage.js` | Web-Audio-Klänge, `localStorage` |
