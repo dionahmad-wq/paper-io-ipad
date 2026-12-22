@@ -12,6 +12,7 @@ import { Input } from './input.js';
 import { preloadFlag } from './flags.js';
 import { play, unlock } from './audio.js';
 import { save, store } from './storage.js';
+import { Guest, Host, SLOTS, cleanCode, netError, validCode } from './net.js';
 import * as ui from './ui.js';
 
 const STEP = 1 / 60, ROUND = 180, CROWN_MIN = 5;
@@ -21,16 +22,19 @@ const input = new Input($('game'), $('stick'));
 const portrait = matchMedia('(orientation: portrait)');
 
 let state = 'lobby', engine, me, bots = [], acc = 0, last = 0, hudAt = 0, overAt = 0, run = null;
+let net = null; // Host | Guest | null (allein)
+const mode = () => (net ? 'classic' : store.settings.mode); // online gibt es genau eine Spielart: Endlos-Arena
 
 const profile = () => ({ name: store.profile?.name || 'Du', flag: store.profile?.flag || 'de', color: store.settings.color, pattern: store.settings.pattern });
 
 /** Baut eine Arena auf. In der Lobby steuert ein Bot die eigene Figur: das ist die Live-Vorschau. */
 function build(preview) {
-  const s = store.settings, calm = !preview && s.mode === 'calm';
+  const s = store.settings, calm = !preview && mode() === 'calm';
   engine = new Engine({ cutIslands: s.islands, gentle: calm, speed: preview ? 0.62 : calm ? 0.85 : 1 });
   renderer.reset(); acc = 0;
   me = engine.addPlayer({ ...profile(), human: !preview });
   engine.spawn(me);
+  if (!preview && net) { bots = []; me.turn = ui.SENS[s.sens][1]; preloadFlag(me.flag); net.begin(engine); fillBots(); engine.drain(); return; }
   const others = makeBots(preview ? 7 : s.bots, COLORS, me).map((b) => { preloadFlag(b.flag); const p = engine.addPlayer(b); engine.spawn(p); return p; });
   bots = others.map((p) => new Bot(engine, p, preview ? 'easy' : s.level));
   if (preview) bots.push(new Bot(engine, me, 'easy'));
@@ -41,16 +45,23 @@ function build(preview) {
 
 function toLobby() {
   if (run) finish();
-  for (const d of ['dlgPause', 'dlgOver', 'dlgSettings']) $(d).hidden = true;
+  net?.close(); net = null; ui.room(null);
+  for (const d of ['dlgPause', 'dlgOver', 'dlgSettings', 'dlgOnline']) $(d).hidden = true;
   state = 'lobby'; run = null; input.setActive(false);
   build(true); ui.refreshLobby(); ui.setScreen('lobby');
 }
 
 function start() {
   if (!store.profile) { ui.openProfile(); return; }
-  unlock(); $('dlgOver').hidden = true;
-  build(false);
-  run = { peak: 0, crown: 0, bestRank: 99, reason: '' };
+  unlock(); $('dlgOver').hidden = $('dlgOnline').hidden = true;
+  if (net?.role === 'guest') { if (!me.alive) net.respawn(); }
+  else if (net?.engine) { me.kills = 0; engine.spawn(me); }
+  else build(false);
+  begin();
+}
+
+function begin() {
+  run = { peak: 0, crown: 0, bestRank: 99, reason: '', t0: engine.time };
   input.mode = store.settings.steer; input.clear(); input.setActive(true);
   document.activeElement?.blur();
   state = 'play'; ui.resetHud(); ui.setScreen('play'); play('start');
@@ -58,16 +69,16 @@ function start() {
 }
 
 function pause(quit = false) {
-  if (state !== 'play') { if (state === 'pause') ui.pauseDialog(quit); return; }
-  state = 'pause'; input.setActive(false); ui.pauseDialog(quit);
+  if (state !== 'play') { if (state === 'pause') ui.pauseDialog(quit, net?.role); return; }
+  state = 'pause'; input.setActive(false); ui.pauseDialog(quit, net?.role);
 }
 function resume() { if (state !== 'pause') return; ui.close('dlgPause'); input.mode = store.settings.steer; input.clear(); input.setActive(true); state = 'play'; }
 
 /** Bestwerte fortschreiben. „Ruhig“ zählt nur für die Spielzeit, dort kann man ja nicht verlieren. */
 function finish() {
-  const b = store.best, r = run, ranked = store.settings.mode !== 'calm';
+  const b = store.best, r = run, ranked = mode() !== 'calm';
   run = null;
-  r.kills = me.kills; r.seconds = engine.time; r.crowned = r.crown >= CROWN_MIN;
+  r.kills = me.kills; r.seconds = Math.max(0, engine.time - r.t0); r.crowned = r.crown >= CROWN_MIN;
   r.record = ranked && r.peak > b.share + 0.0005 && b.games > 0;
   b.seconds += r.seconds; b.games++;
   if (ranked) { b.share = Math.max(b.share, r.peak); b.kills = Math.max(b.kills, r.kills); if (r.crowned) b.crowns++; }
@@ -76,7 +87,8 @@ function finish() {
 }
 
 function gameOver(title, reason, delay, share) {
-  if (state !== 'play') return;
+  if (state !== 'play' && !(net && state === 'pause')) return; // online kann es einen auch in der Pause erwischen
+  $('dlgPause').hidden = $('dlgSettings').hidden = true;
   state = 'dying'; input.setActive(false); overAt = delay;
   Object.assign(run, { title, reason, share });
 }
@@ -87,6 +99,74 @@ const REASONS = {
   head: (k) => `Du bist mit ${k.name} zusammengestoßen.`,
   swallow: (k) => `${k.name} hat dein ganzes Gebiet erobert.`,
 };
+
+// ------------------------------------------------------------------ Online
+
+/** Hält die Zahl der Bots passend zu den Menschen im Raum (höchstens SLOTS Spieler insgesamt). */
+function fillBots() {
+  const here = engine.players.filter((p) => p && !p.gone), humans = here.filter((p) => p.human).length;
+  bots = bots.filter((b) => !b.p.gone);
+  const want = Math.max(0, Math.min(store.settings.bots, SLOTS - humans));
+  for (const b of [...bots].sort((a, c) => a.p.cells - c.p.cells)) {
+    if (bots.length <= want) break;
+    bots.splice(bots.indexOf(b), 1);
+    if (b.p.alive) engine.kill(b.p, null, 'left'); else { b.p.gone = true; b.p.respawnAt = 0; }
+  }
+  while (bots.length < want) {
+    const names = new Set(here.map((p) => p.name)), used = new Set(here.map((p) => p.color));
+    let pr; do [pr] = makeBots(1, COLORS.filter((c) => !used.has(c)), me); while (names.has(pr.name) || here.some((p) => p.flag === pr.flag));
+    const p = engine.addPlayer(pr); if (!engine.spawn(p)) p.respawnAt = engine.time + 2;
+    here.push(p); bots.push(new Bot(engine, p, store.settings.level));
+  }
+  net.rosterDirty = true;
+}
+
+const hostEvents = {
+  count: (n) => ui.onlineCount(n),
+  join(g) {
+    // Wunschfarbe, wenn kein Mensch sie hat; ein Bot mit derselben Farbe weicht aus
+    const here = engine.players.filter((p) => p && !p.gone), used = new Set(here.map((p) => p.color));
+    const free = COLORS.filter((c) => !used.has(c)), owner = here.find((p) => p.color === g.profile.color);
+    const profile = { ...g.profile };
+    if (owner?.human) profile.color = free[0]; else if (owner) owner.color = free[0];
+    g.player = engine.addPlayer(profile); g.player.turn = ui.SENS[profile.sens][1];
+    preloadFlag(profile.flag);
+    fillBots(); engine.spawn(g.player);
+    if (state !== 'lobby') ui.feed([g.player, 'ist dabei']);
+  },
+  leave(g) { if (g.player.alive) engine.kill(g.player, null, 'left'); else g.player.gone = true; setTimeout(() => { if (net?.engine) fillBots(); }, 200); },
+  spawn(g) { g.player.kills = 0; engine.spawn(g.player); },
+  sens(g) { g.player.turn = ui.SENS[g.profile.sens][1]; },
+};
+
+async function createRoom() {
+  unlock(); ui.online('busy', { text: 'Raum wird erstellt …' });
+  const n = net = new Host(hostEvents);
+  try { const code = await n.open(); if (net !== n) { n.close(); return; } ui.room(code); ui.onlineCount(1); ui.online('host', { code }); }
+  catch (e) { if (net === n) { net = null; ui.online('menu', { text: netError(e) }); } }
+}
+
+async function joinRoom(code) {
+  unlock(); ui.online('busy', { text: `Verbinde mit Raum ${code} …` });
+  const n = net = new Guest({
+    wait: () => ui.online('busy', { text: 'Verbunden! Die Runde beginnt, sobald der Host startet.' }),
+    ready(e, mine) {
+      engine = e; me = mine; bots = []; renderer.reset();
+      $('dlgOnline').hidden = true; ui.room(code); begin();
+    },
+    stall: (v) => { if (v) ui.tip('Verbindung stockt oder der Host hat das Spiel verlassen …', 1600); },
+    end(text) { if (net !== n) return; toLobby(); ui.online('menu', { text, code }); },
+  });
+  try { await n.open(code, { ...profile(), sens: store.settings.sens }); if (net !== n) n.close(); }
+  catch (e) { n.close(); if (net === n) { net = null; ui.online('menu', { text: netError(e), code }); } }
+}
+
+/** Einladungslink (?raum=CODE): Code vorausfüllen, beitreten bleibt ein bewusster Tipp. */
+let invite = new URLSearchParams(location.search).get('raum');
+function offerRoom() {
+  if (!invite || !validCode(invite)) return;
+  ui.online('menu', { code: cleanCode(invite) }); invite = null; history.replaceState(null, '', location.pathname);
+}
 
 // ------------------------------------------------------------------ Ereignisse der Engine
 
@@ -104,13 +184,16 @@ function handle(ev) {
       }
     }
   } else if (ev.type === 'kill') {
+    if (net?.role === 'host' && ev.reason === 'left') ev.victim.gone = true;
     const { victim: v, by } = ev, c = v.color;
     renderer.addFlash(engine, ev.cells, tones(c).main, ev.heir ? 1.1 : 0.7); // Beute blendet von alter zu neuer Farbe über
     renderer.burst(ev.x, ev.y, c, near(ev.x, ev.y) ? 44 : 10, 2, 24); renderer.ring(ev.x, ev.y, tones(c).trail, 10);
     for (let i = 0; i < ev.path.length; i += 14) renderer.burst(ev.path[i], ev.path[i + 1], c, 1, 1, 6);
-    if (v !== me || !live) v.respawnAt = engine.time + 2.5 + Math.random() * 2;
+    if (!v.human && ev.reason !== 'left' && !(net?.role === 'guest' && net.engine)) v.respawnAt = engine.time + 2.5 + Math.random() * 2;
     if (!live) return;
     const crash = ev.reason === 'head';
+    if (ev.reason === 'left') { if (v.human) ui.feed([v, 'ist gegangen']); return; }
+    if (ev.reason === 'win') { ui.feed([v, 'hat die Arena erobert!'], v === me); if (v === me) { play('win'); gameOver('Arena erobert!', 'Die ganze Arena gehört dir.', 1.4, ev.share); } return; }
     if (v === me) {
       ui.feed([by === v ? 'Eigene Spur berührt' : by, ...(by === v ? [] : [' → ', v])]);
       play('death'); renderer.kick(1);
@@ -122,7 +205,7 @@ function handle(ev) {
   } else if (ev.type === 'oops') {
     renderer.burst(ev.x, ev.y, me.color, 30, 2, 18); renderer.kick(0.5); play('death'); input.clear();
     me.target = me.angle; ui.tip(ev.reason === 'self' ? 'Eigene Spur berührt. Zurück zur Basis.' : 'Spur durchtrennt. Zurück zur Basis.', 2200);
-  } else if (ev.type === 'leader' && ev.p === me && live && engine.time > 3) { play('crown'); renderer.ring(me.x, me.y, '#ffc931', 12); }
+  } else if (ev.type === 'leader' && ev.p === me && live && run && engine.time - run.t0 > 3) { play('crown'); renderer.ring(me.x, me.y, '#ffc931', 12); }
 }
 
 // ------------------------------------------------------------------ Hauptschleife
@@ -134,14 +217,21 @@ function tick() {
     if (a !== null) me.target = a;
   }
   engine.step(STEP);
-  for (const ev of engine.drain()) handle(ev);
-  if (state !== 'play' || !me.alive) return;
+  for (const ev of engine.drain()) { if (net?.engine) net.event(ev); handle(ev); }
+  if (net?.engine) for (const p of engine.ranking()) if (engine.share(p) >= 0.98) engine.kill(p, null, 'win');
+  track(STEP);
+}
+
+/** Statistik der eigenen Runde und Rundenende. */
+function track(dt) {
+  if (!run || run.title || !me.alive) return;
   const share = engine.share(me);
   run.peak = Math.max(run.peak, share);
-  if (engine.leader === me) run.crown += STEP;
-  if (engine.time > 3) run.bestRank = Math.min(run.bestRank, 1 + engine.players.filter((p) => p && p.alive && p.cells > me.cells).length);
+  if (engine.leader === me) run.crown += dt;
+  if (engine.time - run.t0 > 3) run.bestRank = Math.min(run.bestRank, 1 + engine.players.filter((p) => p && p.alive && p.cells > me.cells).length);
+  if (net) return;
   if (share >= 0.98) { play('win'); gameOver('Arena erobert!', 'Die ganze Arena gehört dir.', 1.4, share); }
-  if (store.settings.mode === 'time') {
+  if (mode() === 'time') {
     const left = ROUND - engine.time;
     if (left <= 5 && Math.ceil(left) !== Math.ceil(left + STEP)) play('tick');
     if (left <= 0) {
@@ -156,9 +246,14 @@ let slow = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
-  if (portrait.matches || document.hidden) return;
-  const running = state !== 'pause' && state !== 'over';
-  if (running) { acc += dt; while (acc >= STEP) { tick(); acc -= STEP; } }
+  if (document.hidden || (portrait.matches && !net)) return;
+  const running = !!net?.engine || (state !== 'pause' && state !== 'over');
+  if (net?.role === 'guest' && net.engine) {
+    if (state === 'play' && me.alive) net.steer(input.read(renderer.toScreen(me.x, me.y)));
+    net.update(handle); acc = 0;
+    if (!net) return; // Verbindung endete beim Einspielen
+    track(dt);
+  } else if (running) { acc += dt; while (acc >= STEP) { tick(); acc -= STEP; } if (net?.engine) net.flush(); }
   if (state === 'dying' && (overAt -= dt) <= 0) { const r = finish(); state = 'over'; if (r.bestRank > 11) r.bestRank = engine.players.length - 1; ui.overDialog(r); }
 
   const k = acc / STEP, view = running ? dt : 0;
@@ -166,7 +261,7 @@ function frame(now) {
   renderer.draw(engine, me, running ? k : 1, view);
   if (state !== 'lobby' && now - hudAt > 100) {
     hudAt = now;
-    if (state === 'play') ui.hud(engine, me, store.settings.mode === 'time' ? ROUND - engine.time : null);
+    if (state === 'play') ui.hud(engine, me, mode() === 'time' ? ROUND - engine.time : null, run ? engine.time - run.t0 : 0);
     if (store.settings.map) renderer.mini($('mini'), engine, me);
   }
   // Ältere iPads: bei dauerhaft niedriger Bildrate einmalig die Auflösung senken
@@ -177,10 +272,10 @@ function frame(now) {
 // ------------------------------------------------------------------ Verdrahtung
 
 Object.assign(ui.on, {
-  start, resume, pause: () => { play('tap'); pause(); }, quit: () => { play('tap'); pause(true); }, lobby: () => { play('tap'); toLobby(); },
+  start, resume, create: createRoom, join: joinRoom, pause: () => { play('tap'); pause(); }, quit: () => { play('tap'); pause(true); }, lobby: () => { play('tap'); toLobby(); },
   changed(k) {
-    if (state === 'lobby') { if (!k) build(true); else Object.assign(me, profile()); } // Farbe/Muster sofort in der Vorschau
-    else if (k === 'sens') me.turn = ui.SENS[store.settings.sens][1];
+    if (state === 'lobby') { if (!k) { build(true); offerRoom(); } else Object.assign(me, profile()); } // Farbe/Muster sofort in der Vorschau
+    else if (k === 'sens') { me.turn = ui.SENS[store.settings.sens][1]; if (net?.role === 'guest') net.send({ k: 'sens', sens: store.settings.sens }); }
   },
 });
 addEventListener('resize', () => renderer.resize());
@@ -195,7 +290,7 @@ addEventListener('keydown', (e) => {
 
 ui.init();
 build(true);
-if (!store.profile) ui.openProfile();
+if (!store.profile) ui.openProfile(); else offerRoom();
 requestAnimationFrame(frame);
 
 // Offline-Cache gibt es nur in sicheren Kontexten (HTTPS oder localhost), nicht über http im LAN.

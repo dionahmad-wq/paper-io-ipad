@@ -53,7 +53,7 @@
 
   <div class="center">
     <h1>Paper<b>.io</b></h1>
-    <button id="play">Spielen</button>
+    <div class="start"><button id="play">Spielen</button><button id="online" class="btn glass">Online mit Freunden</button></div>
   </div>
 
   <section class="glass side right scroll" aria-label="Spieleinstellungen">
@@ -81,6 +81,7 @@
   <div class="score glass">
     <strong id="hShare"></strong>
     <span><b id="hRank"></b><b id="hKills"></b><b id="hTimer"></b></span>
+    <small id="hRoom" hidden></small>
   </div>
   <div id="feed" aria-live="polite"></div>
   <div class="hudRight">
@@ -124,6 +125,29 @@
     <label><span>Abgeschnittene Inseln verfallen<small>Gilt ab der nächsten Runde</small></span><input type="checkbox" role="switch" data-set="islands"></label>
   </div>
   <div class="actions"><button class="btn main" data-close>Fertig</button></div>
+</div></div>
+
+<div class="veil" id="dlgOnline" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nTitle">
+  <h2 id="nTitle">Online mit Freunden</h2>
+  <section data-n="menu">
+    <p>Bis zu 8 Personen spielen in einer Arena, jede auf dem eigenen Gerät. Bots füllen freie Plätze.</p>
+    <button class="btn main" id="nCreate">Raum erstellen</button>
+    <form id="nJoin" novalidate><label for="nCode">Oder einem Raum beitreten</label>
+      <div class="field"><input id="nCode" maxlength="5" placeholder="Raumcode" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-describedby="nErr"><button class="btn soft">Beitreten</button></div></form>
+    <p class="err" id="nErr" role="alert"></p>
+    <p class="hint">Die Geräte verbinden sich direkt miteinander und sehen dabei gegenseitig ihre IP-Adresse. Teile den Code nur mit Leuten, die du kennst.</p>
+    <button class="btn soft" data-act="lobby">Zurück</button>
+  </section>
+  <section data-n="busy"><p id="nBusy" role="status"></p><button class="btn soft" data-act="lobby">Abbrechen</button></section>
+  <section data-n="host">
+    <p>Schick deinen Freunden den Code oder den Link.</p>
+    <strong class="code" id="nShow"></strong>
+    <button class="btn soft" id="nShare">Link teilen</button>
+    <p id="nCount" role="status"></p>
+    <button class="btn main" id="nStart">Arena starten</button>
+    <p class="hint">Nachzügler können jederzeit einsteigen. Lass das Spiel auf diesem Gerät geöffnet, sonst hält es für alle an.</p>
+    <button class="btn soft" data-act="lobby">Raum schließen</button>
+  </section>
 </div></div>
 
 <div class="veil" id="dlgPause" hidden><div class="sheet small" role="dialog" aria-modal="true" aria-labelledby="zTitle">

@@ -98,9 +98,8 @@ test('Beute: getrennt liegendes Gebiet übersteht Diebstahl, gegenseitiges Aussc
   e = make(); const c = add(e, 12, 12, { human: true }), d = add(e, 55, 38);
   e.kill(c, d, 'head'); e.kill(d, c, 'head'); e.step(1 / 60);
   assert.ok(!c.alive && !d.alive); assert.equal(e.owner.some((o) => o), false);
-  e = make(); const f = add(e, 12, 12), g = add(e, 55, 38);
-  e.kill(g, f, 'cut'); e.step(1 / 60);
-  assert.equal(e.owner[38 * e.w + 55], 0, 'unter Bots wird die Fläche frei');
+  e = make(); const f = add(e, 12, 12); e.owner.fill(f.id); f.cells = e.n;
+  const g = e.addPlayer({ name: 'G' }); assert.ok(e.spawn(g), 'Einstieg auch in voller Arena'); assert.equal(f.cells, count(e, f)); assert.equal(g.cells, count(e, g));
 });
 
 test('Große Zeitschritte überspringen keine Spur', () => {

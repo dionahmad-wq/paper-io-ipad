@@ -37,10 +37,24 @@ Danach am Rechner <http://localhost:8080> öffnen.
 - Außerhalb deines Gebiets ziehst du eine Spur. Kehrst du zurück, gehört dir alles, was sie umschließt.
 - Berührt jemand deine offene Spur, bist du raus. Das gilt auch für dich selbst.
 - Wer die Spur eines Gegners kreuzt, eliminiert ihn.
-- **Eliminierst du einen Gegner, bekommst du sein ganzes Gebiet.** Scheiden Bots untereinander aus, stirbt jemand an der eigenen Spur oder scheidet ihr beide gleichzeitig aus, wird die Fläche frei.
+- **Wer jemanden eliminiert, bekommt dessen ganzes Gebiet.** Das gilt auch für Bots. Stirbt jemand an der eigenen Spur oder scheiden beide gleichzeitig aus, wird die Fläche frei.
+- Ist die Arena voll, steigen Neue mitten im größten Gebiet ein.
 - Auf eigenem Gebiet bist du sicher.
 - **Der Rand ist nicht tödlich.** Du gleitest an ihm entlang, und er zählt beim Erobern als Mauer: Taschen zwischen deiner Spur und dem Rand gehören dir.
 - Verlierst du dein gesamtes Gebiet, scheidest du aus.
+
+## Online mit Freunden
+
+1. In der Lobby auf **Online mit Freunden → Raum erstellen** tippen.
+2. Code oder Link verschicken, dann **Arena starten**. Nachzügler können jederzeit einsteigen.
+
+- Bis zu 8 Personen, Bots füllen auf 10 Plätze auf. Schwierigkeit und Bot-Zahl bestimmt der Host.
+- Gespielt wird endlos. Wer ausscheidet, steigt mit „Nochmal spielen“ im selben Raum wieder ein.
+- Das Gerät des Hosts rechnet das Spiel. Schließt er es, endet der Raum; wechselt er die App, hält es für alle an.
+- Die Verbindung läuft per WebRTC direkt zwischen den Geräten. Zum Verbinden dient der kostenlose öffentliche Dienst von [PeerJS](https://peerjs.com) (ohne Verfügbarkeitsgarantie). Mitspieler können gegenseitig ihre IP-Adresse sehen.
+- Manche Schul-, Firmen- und Mobilfunknetze blockieren solche Verbindungen. Dann hilft dasselbe WLAN oder ein Hotspot.
+
+## Modi
 
 | Modus | Ablauf |
 | --- | --- |
@@ -72,6 +86,7 @@ Steuerungsart und Lenkempfindlichkeit lassen sich in der Lobby (Regler-Symbol) u
 | `src/flags.js` | Flaggen-Registry mit eingebetteten SVGs (generiert) |
 | `src/ui.js` | Onboarding, Lobby, Dialoge, HUD |
 | `src/input.js` | Touch- und Tastatursteuerung |
+| `src/net.js` | Online-Räume: Host rechnet, Gäste empfangen |
 | `src/audio.js`, `src/storage.js` | Web-Audio-Klänge, `localStorage` |
 | `src/main.js` | Zustände und Hauptschleife |
 | `sw.js` | Offline-Cache (nur HTTPS/localhost) |
@@ -82,7 +97,7 @@ Steuerungsart und Lenkempfindlichkeit lassen sich in der Lobby (Regler-Symbol) u
 npm test
 ```
 
-`tests/smoke.mjs` prüft zusätzlich die Oberfläche im Browser und braucht Playwright.
+`tests/smoke.mjs` prüft zusätzlich die Oberfläche im Browser, `tests/online.mjs` einen Raum mit drei Geräten. Beide brauchen Playwright.
 
 ### Flaggen ergänzen
 

@@ -7,6 +7,7 @@ import { LEVELS } from './ai.js';
 import { COLORS, PATTERNS, patternTile, tones } from './renderer.js';
 import { store, save } from './storage.js';
 import { play, setSound } from './audio.js';
+import { cleanCode, validCode } from './net.js';
 
 const $ = (id) => document.getElementById(id);
 const NAME_MIN = 2, NAME_MAX = 14;
@@ -27,7 +28,7 @@ export const pct = (v) => (v * 100).toFixed(1).replace('.', ',') + ' %';
 export const clock = (s) => { s = Math.max(0, Math.floor(s)); return `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}`; };
 const longTime = (s) => (s < 60 ? `${s | 0} s` : s < 3600 ? `${(s / 60) | 0} min` : `${(s / 3600) | 0} h ${((s % 3600) / 60) | 0} min`);
 
-export const on = { start() {}, resume() {}, lobby() {}, pause() {}, quit() {}, changed() {} };
+export const on = { create() {}, join() {}, start() {}, resume() {}, lobby() {}, pause() {}, quit() {}, changed() {} };
 
 // ------------------------------------------------------------------ Name
 
@@ -166,6 +167,21 @@ export function init() {
   initProfile();
   $('editProfile').onclick = () => { play('tap'); openProfile(); };
   $('play').onclick = () => on.start();
+  $('online').onclick = () => { play('tap'); online('menu'); };
+  $('nCreate').onclick = () => { play('tap'); on.create(); };
+  $('nStart').onclick = () => on.start();
+  $('nCode').oninput = (e) => { e.target.value = cleanCode(e.target.value); $('nErr').textContent = ''; };
+  $('nJoin').onsubmit = (e) => {
+    e.preventDefault(); $('nCode').blur(); play('tap');
+    if (validCode($('nCode').value)) on.join(cleanCode($('nCode').value)); else $('nErr').textContent = 'Der Code besteht aus 5 Buchstaben.';
+  };
+  $('nShare').onclick = async () => {
+    const url = `${location.origin}${location.pathname}?raum=${$('nShow').textContent}`;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Paper.io', text: `Spiel mit mir Paper.io! Raumcode: ${$('nShow').textContent}`, url });
+      else { await navigator.clipboard.writeText(url); $('nShare').textContent = 'Link kopiert'; }
+    } catch (e) { if (e.name !== 'AbortError') $('nShare').textContent = 'Teilen nicht möglich, nutze den Code'; }
+  };
   document.addEventListener('click', (e) => {
     const c = e.target.closest('[data-close]');
     if (c) { play('tap'); close(c.closest('.veil').id); return; }
@@ -178,18 +194,31 @@ export function init() {
   refreshLobby();
 }
 
+// ------------------------------------------------------------------ Online-Dialog
+
+/** @param view 'menu' | 'busy' | 'host' */
+export function online(view, { text: t = '', code } = {}) {
+  for (const s of document.querySelectorAll('#dlgOnline [data-n]')) s.hidden = s.dataset.n !== view;
+  if (view === 'menu') { $('nErr').textContent = t; if (code) $('nCode').value = code; }
+  if (view === 'busy') $('nBusy').textContent = t;
+  if (view === 'host') { $('nShow').textContent = code; $('nShare').textContent = 'Link teilen'; }
+  if ($('dlgOnline').hidden) open('dlgOnline');
+}
+export const onlineCount = (n) => { $('nCount').textContent = n < 2 ? 'Noch niemand beigetreten.' : n === 2 ? '1 Person wartet schon.' : `${n - 1} Personen warten schon.`; };
+export const room = (code) => { $('hRoom').hidden = !code; $('hRoom').textContent = code ? `Raum ${code}` : ''; };
+
 // ------------------------------------------------------------------ HUD
 
 const text = (el, t) => { if (el.textContent !== t) el.textContent = t; }; // nur bei Änderung ins DOM schreiben
 let boardKey = '';
 
-export function hud(e, me, left) {
+export function hud(e, me, left, elapsed) {
   const rank = e.ranking();
   text($('hShare'), pct(e.share(me)));
   const r = rank.indexOf(me) + 1;
   text($('hRank'), r ? `Platz ${r}` : '–');
   text($('hKills'), me.kills === 1 ? '1 Kill' : `${me.kills} Kills`);
-  text($('hTimer'), left === null ? clock(e.time) : clock(Math.ceil(left)));
+  text($('hTimer'), left === null ? clock(elapsed) : clock(Math.ceil(left)));
   $('hTimer').classList.toggle('low', left !== null && left < 15.5);
   const key = rank.slice(0, 5).map((p) => p.uid + ':' + p.cells).join() + (e.leader?.uid || '');
   if (key === boardKey) return;
@@ -211,7 +240,8 @@ export const resetHud = () => { boardKey = ''; $('feed').innerHTML = ''; };
 export function feed(parts, hot) {
   const d = document.createElement('div');
   if (hot) d.className = 'hot';
-  for (const p of parts) if (typeof p === 'string') d.append(p); else { const i = new Image(); i.className = 'flag'; i.alt = ''; i.src = flagUrl(p.flag); d.append(i, p.name); }
+  const word = (t) => { const s = document.createElement('span'); s.textContent = t; d.append(s); }; // eigene Elemente, damit der Flex-Abstand greift
+  for (const p of parts) if (typeof p === 'string') word(p.trim()); else { const i = new Image(); i.className = 'flag'; i.alt = ''; i.src = flagUrl(p.flag); d.append(i); word(p.name); }
   $('feed').append(d);
   while ($('feed').children.length > 3) $('feed').firstChild.remove();
   setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 320); }, 3200);
@@ -220,9 +250,11 @@ export function feed(parts, hot) {
 let tipTimer = 0;
 export function tip(t, ms = 4200) { $('tip').textContent = t; $('tip').classList.add('on'); clearTimeout(tipTimer); tipTimer = setTimeout(() => $('tip').classList.remove('on'), ms); }
 
-export function pauseDialog(quit) {
+export function pauseDialog(quit, role) {
   $('zTitle').textContent = quit ? 'Runde verlassen?' : 'Pause';
-  $('zText').textContent = quit ? 'Dein Ergebnis wird gespeichert, die Runde endet.' : 'Die Arena wartet auf dich.';
+  $('zText').textContent = role === 'host' ? (quit ? 'Du bist Host: Der Raum schließt dann für alle.' : 'Online läuft das Spiel für alle weiter.')
+    : role ? (quit ? 'Dein Ergebnis wird gespeichert.' : 'Online läuft das Spiel für alle weiter.')
+    : quit ? 'Dein Ergebnis wird gespeichert, die Runde endet.' : 'Die Arena wartet auf dich.';
   if ($('dlgPause').hidden) open('dlgPause');
 }
 

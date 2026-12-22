@@ -40,6 +40,7 @@ export class Player {
     this.speedMul = 1;
     this.kills = 0;
     this.cells = 0;
+    this.trailNo = 0; // zählt beendete Spuren, damit Online-Mitspieler alte und neue unterscheiden
     this.trail = []; // Zellindizes, lückenlos 4-verbunden
     this.path = []; // geglättete Mittellinie [x, y, x, y, …] nur fürs Zeichnen
     this.alive = false;
@@ -78,9 +79,12 @@ export class Engine {
   drain() { const e = this.events; this.events = []; return e; }
   share(p) { return p.cells / this.n; }
 
+  /** Verlassene Plätze werden wiederverwendet, damit die IDs auch bei langen Online-Runden in ein Byte passen. */
   addPlayer(profile) {
-    const p = new Player(this.players.length, profile);
-    this.players.push(p);
+    const free = this.players.findIndex((q) => q && q.gone && !q.alive && !q.cells);
+    const id = free > 0 ? free : this.players.length, p = new Player(id, profile);
+    if (free > 0) { p.contour = this.players[id].contour + 1; p.trailNo = this.players[id].trailNo + 1; }
+    this.players[id] = p;
     return p;
   }
 
@@ -103,6 +107,31 @@ export class Engine {
       for (const q of this.players) if (q && q.alive) d = Math.min(d, Math.hypot(q.x - x, q.y - y));
       if (d > bestD) { bestD = d; best = { x, y }; }
       if (d > 75) break;
+    }
+    return best || this.findInvasion();
+  }
+
+  /**
+   * Arena voll: Neueinsteiger landen mitten im größten Gebiet und stanzen dort ihre Startfläche heraus.
+   * Sonst könnte ein Riese alle anderen dauerhaft aussperren.
+   */
+  findInvasion() {
+    const top = this.ranking()[0];
+    if (!top || top.cells < this.n * 0.15) return null;
+    let best = null, bestD = 14;
+    const m = START_R + 2;
+    for (let k = 0; k < 80; k++) {
+      const x = m + this.rng() * (this.w - 2 * m), y = m + this.rng() * (this.h - 2 * m);
+      let ok = true;
+      for (let dy = -START_R - 1; ok && dy <= START_R + 1; dy++)
+        for (let dx = -START_R - 1; dx <= START_R + 1; dx++) {
+          const c = (y + dy | 0) * this.w + (x + dx | 0), o = this.owner[c];
+          if ((o && o !== top.id) || this.trailOf[c]) { ok = false; break; }
+        }
+      if (!ok) continue;
+      let d = 1e9;
+      for (const q of this.players) if (q && q.alive) d = Math.min(d, Math.hypot(q.x - x, q.y - y));
+      if (d > bestD) { bestD = d; best = { x, y }; }
     }
     return best;
   }
@@ -432,7 +461,7 @@ export class Engine {
 
   clearTrail(p) {
     for (const c of p.trail) if (this.trailOf[c] === p.id) this.trailOf[c] = 0;
-    p.trail.length = 0; p.path.length = 0;
+    p.trail.length = 0; p.path.length = 0; p.trailNo++;
   }
 
   // ------------------------------------------------------------------ Eliminierung
@@ -464,10 +493,9 @@ export class Engine {
       if (v.human && this.gentle && reason !== 'swallow') { this.sendHome(v, reason); continue; }
       const share = this.share(v);
       v.alive = false;
-      // BEUTE: Eliminiert der Mensch jemanden, erbt er dessen Gebiet. Bei Selbstberührung oder wenn beide
-      // im selben Schritt ausscheiden, wird es frei. Ebenso unter Bots: Gälte die Regel auch dort, gehörte
-      // in Simulationen meist nach wenigen Minuten einem einzigen Bot die ganze Arena.
-      const heir = by && by.human && by !== v && by.alive && !list.some((k) => k.victim === by) ? by : null;
+      // BEUTE (gilt für Menschen und Bots): Das Gebiet geht an den, der eliminiert hat. Bei Selbstberührung
+      // oder wenn beide im selben Schritt ausscheiden, wird es frei.
+      const heir = by && by !== v && by.alive && !list.some((k) => k.victim === by) ? by : null;
       const cells = [];
       for (let c = 0; c < this.n; c++) if (this.owner[c] === v.id) { if (heir) this.claim(c, heir); else this.owner[c] = 0; cells.push(c); }
       v.cells = 0; v.dirty = true;
