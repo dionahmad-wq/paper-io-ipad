@@ -22,13 +22,14 @@ const browser = await chromium.launch();
 const errors = [];
 const PROFILE = { profile: { name: 'Dilan', flag: 'kurdistan' }, hinted: true };
 
-async function open({ w = 1180, h = 820, dpr = 1, round, data, settings } = {}) {
+async function open({ w = 1180, h = 820, dpr = 1, adminKeys, round, data, settings } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true, locale: 'de-DE', serviceWorkers: 'block' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.stack)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   // Nur im Test: innerer Zustand lesbar, Rundenzeit verkürzbar
   await page.route('**/src/main.js', async (r) => { let b = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8') + '\nwindow.__t = () => ({ state, me, engine, bots, Bot, renderer });';
     if (round) b = b.replace('ROUND = 180', 'ROUND = ' + round); r.fulfill({ contentType: 'text/javascript', body: b }); });
+  if (adminKeys) await page.route('**/src/admin.js', (r) => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'src/admin.js'), 'utf8').replace(/KEYS = \[.*?\];/s, () => `KEYS = ${JSON.stringify(adminKeys)};`) }));
   if (data) await page.addInitScript((d) => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('paper-io-ipad:v1', JSON.stringify(d)); } }, { ...data, settings });
   await page.goto(url); await page.waitForFunction(() => window.__t);
   const cdp = await ctx.newCDPSession(page);
@@ -104,6 +105,27 @@ const cases = {
     await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: false });
     await p.tap('#account'); await p.tap('#aLogout'); await p.waitForTimeout(300); // unverändert gesichert: Abmelden braucht keine Bestätigung
     await p.waitForFunction(() => window.__t); await p.waitForSelector('#pLogin'); await p.tap('#pLogin'); await note('Abgebrochen'); assert.deepEqual(await data(), {});
+  },
+  async 'Admin-Bereich: Schlüssel anlegen, freischalten, Fremde bleiben draußen'() {
+    const keys = [], { page: p, shot, get } = await open({ data: { ...PROFILE, coins: 460 }, adminKeys: keys }), other = await open({ data: PROFILE, adminKeys: keys });
+    const device = async (q) => { const cdp = await q.context().newCDPSession(q); await cdp.send('WebAuthn.enable'); return [cdp, (await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, hasLargeBlob: true, isUserVerified: true, automaticPresenceSimulation: true } })).authenticatorId]; };
+    const enter = async (q) => { await q.tap('.tools [data-act=settings]'); await q.tap('#sVersion'); await q.evaluate(() => { for (let i = 0; i < 4; i++) document.getElementById('sVersion').click(); }); await q.waitForSelector('#dlgAdmin', { state: 'visible' }); }, note = (q, t) => q.waitForFunction((s) => document.querySelector('#mNote').textContent.includes(s), t);
+    const [cdp, id] = await device(p); await enter(p); assert.ok(!(await vis(p, '#mUnlock')) && !(await vis(p, '#mCoins'))); await p.tap('#mCreate'); await note(p, 'angelegt'); await p.waitForTimeout(300); await shot('admin-code');
+    const code = await p.textContent('#mCode'); assert.match(code, /^[\w-]{16,}\.[\w-]{100,}$/); assert.deepEqual(await overflow(p, '#dlgAdmin button'), []);
+    await p.tap('#dlgAdmin [data-close]'); await p.tap('#account'); await p.tap('#aLogin'); await p.waitForFunction(() => /Admin-Schlüssel/.test(document.querySelector('#aNote').textContent)); // kein Konto daraus machen
+    assert.ok(!(await get(() => JSON.parse(localStorage['paper-io-ipad:v1']).account)));
+    keys.push(code); await p.reload(); await p.waitForFunction(() => window.__t); await enter(p); assert.ok(!(await vis(p, '#mCreate')) && !(await vis(p, '#mAll')));
+    await get(() => { const c = navigator.credentials, real = c.get.bind(c); c.get = async () => { c.get = real; throw new DOMException('nein', 'NotAllowedError'); }; }); await p.tap('#mUnlock'); await note(p, 'Abgebrochen'); assert.ok(!(await vis(p, '#mAll'))); // abgebrochen, danach geht es noch
+    await p.tap('#mUnlock'); await note(p, 'Willkommen');
+    const saved = () => get(() => JSON.parse(localStorage['paper-io-ipad:v1']));
+    await p.fill('#mAmount', '-5'); await p.tap('#mCoins button'); await note(p, 'Bitte gib'); assert.equal((await saved()).coins, 460);
+    await p.fill('#mAmount', '5000'); await p.tap('#mCoins button'); await note(p, 'gesetzt'); await p.tap('#mAll'); await note(p, 'freigeschaltet'); await p.tap('#mCrown'); await p.waitForTimeout(200); await shot('admin-offen');
+    const s = await saved(); assert.equal(s.coins, 5000); assert.ok(s.owned.length >= 23); assert.equal(s.settings.hat, 'admin'); await p.tap('#dlgAdmin [data-close]'); await p.tap('#play'); await p.waitForTimeout(700); await get(() => { __t().engine.updateLeader = () => {}; __t().engine.leader = null; }); await p.waitForTimeout(150); await shot('admin-krone');
+    await p.reload(); await p.waitForFunction(() => window.__t); await cdp.send('WebAuthn.setUserVerified', { authenticatorId: id, isUserVerified: false }); await enter(p); await p.tap('#mUnlock'); await note(p, 'Abgebrochen'); assert.ok(!(await vis(p, '#mAll'))); // ohne Face ID bleibt es zu
+    // Ein anderes Gerät, auch mit eigenem Schlüssel unter der eingetragenen Kennung, kommt nicht hinein
+    const q = other.page; await device(q); keys.length = 0; await q.reload(); await q.waitForFunction(() => window.__t); await enter(q); await q.tap('#mCreate'); await note(q, 'angelegt'); const mine = await q.textContent('#mCode');
+    keys.push(`${mine.split('.')[0]}.${code.split('.')[1]}`); await q.reload(); await q.waitForFunction(() => window.__t); await enter(q); await q.tap('#mUnlock'); await note(q, 'gehört nicht'); assert.ok(!(await vis(q, '#mAll')));
+    await other.get(() => document.getElementById('mAll').click()); assert.equal(await other.get(() => JSON.parse(localStorage['paper-io-ipad:v1']).owned?.length || 0), 0);
   },
   async 'Wiederbeleben: Werbung, Gebiet zurück, nur einmal'() {
     const { page: p, shot, get, state } = await open({ data: { ...PROFILE, coins: 100 } });

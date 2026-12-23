@@ -160,6 +160,13 @@ input[type=checkbox]:checked::after { transform: translateX(20px); }
 #adPicture { width: 100%; aspect-ratio: 3/2; border-radius: 18px; display: block; }
 .adTag { font-size: 14px; font-weight: 700; }
 
+.pair .btn { flex: 1; padding: 0 10px; } .pair { margin: 0; }
+#rList { list-style: none; padding: 0; display: grid; gap: 6px; }
+#rList li { display: flex; align-items: center; gap: 10px; min-height: 46px; font-weight: 650; } #rList .flag { width: 34px; border-radius: 5px; } #rList span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#rList .btn { min-height: 42px; padding: 0 14px; font-size: 15px; } .btn.sure { background: #d3304a; color: #fff; }
+#dlgAdmin section, #mCoins { display: grid; gap: 10px; } #sVersion { padding: 12px 12px 12px 0; }
+.key { font: 600 13px/1.45 ui-monospace, monospace; overflow-wrap: anywhere; background: var(--fill); border-radius: 14px; padding: 12px; color: var(--ink) !important; -webkit-user-select: text; user-select: text; }
+
 /* ---------- HUD ---------- */
 .score small { display: block; font-size: 14px; font-weight: 650; color: var(--muted); margin-top: 3px; }
 #hud > * { position: absolute; }

@@ -4,6 +4,7 @@
  * Der Spielstand liegt im Passkey selbst (WebAuthn-Erweiterung „largeBlob“). Auf Apple-Geräten synchronisiert
  * ihn der iCloud-Schlüsselbund. Jedes Lesen und Schreiben muss bestätigt werden, automatisch sichern geht daher nicht.
  */
+import { isAdminId } from './admin.js';
 import { clear, exportSave, hydrate, save, store } from './storage.js';
 
 const random = (n) => crypto.getRandomValues(new Uint8Array(n));
@@ -48,7 +49,9 @@ export async function upload() {
 }
 
 async function read(id) {
-  const c = await ask({ read: true }, id), blob = c.getClientExtensionResults().largeBlob?.blob;
+  const c = await ask({ read: true }, id);
+  if (isAdminId(toText(c.rawId))) throw new AccountError('Das ist dein Admin-Schlüssel, darin liegt kein Spielstand. Wähle den anderen Passkey.');
+  const blob = c.getClientExtensionResults().largeBlob?.blob;
   let data = null;
   if (blob?.byteLength) try { data = JSON.parse(new TextDecoder().decode(blob)); } catch { /* unlesbar = wie leer */ }
   return { id: toText(c.rawId), data: data && typeof data === 'object' ? data : null };

@@ -10,7 +10,9 @@ export const ITEMS = [
   ['fx', 'stars', 'Sternenregen', 150], ['fx', 'hearts', 'Herzregen', 150], ['fx', 'coins', 'Goldregen', 400],
 ].map(([kind, id, name, price]) => ({ kind, id, name, price, key: `${kind}:${id}` }));
 
-export const isItem = (kind, id) => ITEMS.some((i) => i.kind === kind && i.id === id);
+/** Hut für Admins: unverkäuflich, deshalb nicht im Katalog. */
+export const ADMIN_HAT = 'admin';
+export const isItem = (kind, id) => (kind === 'hat' && id === ADMIN_HAT) || ITEMS.some((i) => i.kind === kind && i.id === id);
 export const fallback = (kind) => KINDS.find((k) => k[0] === kind)[2];
 
 export const GIFT = 50, WIN_ARENA = 200, WIN_TIME = 50;

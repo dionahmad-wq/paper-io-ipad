@@ -84,6 +84,20 @@ try {
     await host.evaluate(() => { __t().engine.step = function () { this.time += 1 / 60; }; }); await host.click('[data-act=quit]'); await host.click('#dlgPause [data-act=lobby]'); await state(b, 'lobby');
   }
   assert.equal(await host.evaluate(() => JSON.parse(localStorage['paper-io-ipad:v1']).settings.netBots), 2); console.log('ok Host wählt: ohne Bots oder genaue Anzahl');
+
+  // Host-Rechte: verwalten im Wartezimmer, rauswerfen, sperren, neu starten
+  await host.click('#online'); await host.click('#nCreate'); await host.waitForSelector('#nShow', { state: 'visible' }); const r3 = await host.textContent('#nShow'), waiting = (n) => host.waitForFunction((k) => document.querySelectorAll('#rList button').length === k, n);
+  const join = async (p) => { if (await p.isHidden('#nCode')) await p.click('#online'); await p.fill('#nCode', r3); await p.click('#nJoin button'); }, says = (p, re) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector('#nErr').textContent), re, { timeout: 15000 });
+  await host.click('#dlgOnline [data-act=manage]'); assert.ok(await host.isHidden('#rRestart')); await join(a); await waiting(1); await join(b); await waiting(2); if (shots) { await host.waitForTimeout(300); await host.screenshot({ path: path.join(shots, 'host-warten.png') }); await host.setViewportSize({ width: 390, height: 664 }); await host.screenshot({ path: path.join(shots, 'host-handy.png') }); await host.setViewportSize({ width: 1180, height: 820 }); }
+  const kick = host.locator('#rList li', { hasText: 'Mika' }).locator('button'); await kick.click(); await waiting(2); await kick.click(); await waiting(1); await says(b, 'entfernt'); await join(b); await says(b, 'entfernt'); await waiting(1); console.log('ok Rauswerfen mit Nachfrage, Gerät bleibt draußen');
+  await host.click('#dlgHost [data-close]'); await host.click('#nStart'); await Promise.all([state(host, 'play'), state(a, 'play')]); await a.waitForTimeout(1500);
+  const before = await a.evaluate(() => { window.__old = __t().engine; return __t().engine.time; }); assert.ok(before > 1);
+  await a.click('[data-act=pause]'); assert.ok(await a.isHidden('#zManage')); // Gäste haben keine Host-Rechte
+  await host.evaluate(() => { __t().engine.step = function () { this.time += 1 / 60; }; }); await host.click('[data-act=pause]'); await host.click('#zManage'); await host.click('#rRestart'); assert.equal(await host.evaluate(() => __t().state), 'pause'); await host.click('#rRestart');
+  await state(host, 'play'); await a.waitForFunction(() => __t().engine !== window.__old && __t().state === 'play' && __t().me.alive, null, { timeout: 8000 }); assert.ok(await a.isHidden('#dlgPause')); const t1 = await a.evaluate(() => __t().engine.time); await a.waitForTimeout(700); assert.ok((await a.evaluate(() => __t().engine.time)) > t1 && t1 < before + 5);
+  await host.evaluate(() => { const e = __t().engine; e.step = function () { this.time += 1 / 60; }; }); await a.waitForTimeout(700); const [h3, a3] = await Promise.all([grid(host), grid(a)]); assert.equal(a3.h, h3.h); assert.ok(await a.evaluate(() => JSON.parse(localStorage['paper-io-ipad:v1']).best.games) > 0); console.log('ok Neustart für alle, Raster gleich');
+  await host.click('[data-act=pause]'); await host.click('#zManage'); await host.click('#rLock'); const c = await device('Lina', 'fr', '#2fb36c'); await c.goto(url); await join(c); await says(c, 'gesperrt'); await host.click('#rLock'); await join(c); await state(c, 'play'); await waiting(2); console.log('ok Sperren und wieder öffnen');
+  await host.locator('#rList li', { hasText: 'Noor' }).locator('button').click(); await host.locator('#rList li', { hasText: 'Noor' }).locator('button').click(); await state(a, 'lobby'); await says(a, 'entfernt'); console.log('ok Rauswerfen mitten in der Runde');
   assert.deepEqual(errors, []);
 } catch (e) { code = 1; console.log('FEHLER', e.stack, errors); }
 await Promise.all(browsers.map((b) => b.close())); process.exit(code);

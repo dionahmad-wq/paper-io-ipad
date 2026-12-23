@@ -13,7 +13,7 @@ import { hasFlag, preloadFlag } from './flags.js';
 import { play, unlock } from './audio.js';
 import { revivePrice, rewardedAd } from './ads.js';
 import { platform } from './platform.js';
-import { save, store } from './storage.js';
+import { deviceId, save, store } from './storage.js';
 import { WIN_ARENA, WIN_TIME, reward } from './shop.js';
 import { Guest, Host, MAX_HUMANS, SLOTS, cleanCode, netError, validCode } from './net.js';
 import * as ui from './ui.js';
@@ -49,7 +49,7 @@ function build(preview) {
 function toLobby() {
   if (run) finish();
   net?.close(); if (net) platform.room(null); net = null; ui.room(null); platform.playing(false);
-  for (const d of ['dlgPause', 'dlgOver', 'dlgSettings', 'dlgOnline']) $(d).hidden = true;
+  for (const d of ['dlgPause', 'dlgOver', 'dlgSettings', 'dlgOnline', 'dlgHost']) $(d).hidden = true;
   state = 'lobby'; run = null; input.setActive(false);
   build(true); ui.refreshLobby(); ui.setScreen('lobby');
 }
@@ -145,7 +145,7 @@ function fillBots() {
 }
 
 const hostEvents = {
-  count(n) { ui.onlineCount(n); platform.room(net.code, n < MAX_HUMANS); },
+  count(n) { ui.onlineCount(n); platform.room(net.code, n < MAX_HUMANS && !net.locked); },
   join(g) {
     // Wunschfarbe, wenn kein Mensch sie hat; ein Bot mit derselben Farbe weicht aus
     const here = engine.players.filter((p) => p && !p.gone), used = new Set(here.map((p) => p.color));
@@ -162,6 +162,14 @@ const hostEvents = {
   sens(g) { g.player.turn = ui.SENS[g.profile.sens][1]; },
 };
 
+/** Der Host lässt alle in einer frischen Arena von vorn beginnen. Das bisherige Ergebnis zählt. */
+function restart() {
+  if (net?.role !== 'host' || !net.engine) return;
+  if (run) finish();
+  for (const d of ['dlgPause', 'dlgOver', 'dlgSettings', 'dlgHost']) $(d).hidden = true;
+  second = null; state = 'lobby'; build(false); begin(); ui.tip('Neue Runde!', 1800);
+}
+
 async function createRoom() {
   unlock(); ui.online('busy', { text: 'Raum wird erstellt …' });
   const n = net = new Host(hostEvents);
@@ -174,13 +182,15 @@ async function joinRoom(code) {
   const n = net = new Guest({
     wait: () => ui.online('busy', { text: 'Verbunden! Die Runde beginnt, sobald der Host startet.' }),
     ready(e, mine) {
+      if (run) finish(); // Neustart durch den Host
+      second = null; for (const d of ['dlgPause', 'dlgOver', 'dlgSettings']) $(d).hidden = true;
       engine = e; me = mine; bots = []; renderer.reset();
       $('dlgOnline').hidden = true; ui.room(code); platform.room(code); begin();
     },
     stall: (v) => { if (v) ui.tip('Verbindung stockt oder der Host hat das Spiel verlassen …', 1600); },
     end(text) { if (net !== n) return; toLobby(); ui.online('menu', { text, code }); },
   });
-  try { await n.open(code, { ...profile(), sens: store.settings.sens }); if (net !== n) n.close(); }
+  try { await n.open(code, { ...profile(), sens: store.settings.sens }, deviceId()); if (net !== n) n.close(); }
   catch (e) { n.close(); if (net === n) { net = null; ui.online('menu', { text: netError(e), code }); } }
 }
 
@@ -304,7 +314,7 @@ function frame(now) {
 // ------------------------------------------------------------------ Verdrahtung
 
 Object.assign(ui.on, {
-  start, resume, revive, create: createRoom, join: joinRoom, pause: () => { play('tap'); pause(); }, quit: () => { play('tap'); pause(true); }, lobby: () => { play('tap'); toLobby(); },
+  start, resume, revive, restart, manage: () => { play('tap'); if (net?.role === 'host') ui.hostDialog(net); }, lock(v) { net.locked = v; hostEvents.count(net.guests.size + 1); }, create: createRoom, join: joinRoom, pause: () => { play('tap'); pause(); }, quit: () => { play('tap'); pause(true); }, lobby: () => { play('tap'); toLobby(); },
   changed(k) {
     if (state === 'lobby') { if (!k) { build(true); offerRoom(); } else Object.assign(me, profile()); } // Farbe/Muster sofort in der Vorschau
     else if (k === 'sens') { me.turn = ui.SENS[store.settings.sens][1]; if (net?.role === 'guest') net.send({ k: 'sens', sens: store.settings.sens }); }
@@ -317,7 +327,7 @@ for (const t of ['pointerdown', 'touchend', 'keydown']) addEventListener(t, unlo
 addEventListener('keydown', (e) => {
   if (e.code !== 'Escape' && e.code !== 'KeyP') return;
   if (e.target.tagName === 'INPUT') return;
-  if (!$('dlgSettings').hidden) ui.close('dlgSettings'); else if (state === 'play') pause(); else if (state === 'pause') resume();
+  if (!$('dlgSettings').hidden) ui.close('dlgSettings'); else if (!$('dlgHost').hidden) ui.close('dlgHost'); else if (state === 'play') pause(); else if (state === 'pause') resume();
 });
 
 if (!store.profile && platform.guest) { store.profile = { ...platform.guest, flag: hasFlag(platform.guest.flag) ? platform.guest.flag : 'un' }; save(); }

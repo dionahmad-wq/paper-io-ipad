@@ -102,6 +102,7 @@ Steuerungsart und Lenkempfindlichkeit lassen sich in der Lobby (Regler-Symbol) u
 | `src/ui.js` | Onboarding, Lobby, Dialoge, HUD |
 | `src/input.js` | Touch- und Tastatursteuerung |
 | `src/account.js` | Konto per Passkey |
+| `src/admin.js` | Admin-Bereich: öffentliche Schlüssel und Prüfung der Passkey-Unterschrift |
 | `tools/icon.svg` | Vorlage für das App-Symbol |
 | `src/ads.js` | Eigenwerbung für den Shop vor dem Wiederbeleben. Fremde Werbung gibt es nirgends |
 | `src/platform.js` | Alles, was von der Plattform abhängt (Speicher, Einladungen); wird für CrazyGames ausgetauscht |
@@ -143,6 +144,12 @@ git remote add origin https://github.com/<name>/paper-io-ipad.git
 ```bash
 git push -u origin main
 ```
+
+## Host-Rechte und Admin-Bereich
+
+- **Raum verwalten** (nur Host, im Wartezimmer und im Pause-Menü): Gäste rauswerfen, Raum sperren, Runde für alle neu starten. Rauswerfen sperrt eine zufällige Gerätekennung, die Gäste beim Beitritt an den Host schicken.
+- **Admin-Bereich**: in den Einstellungen fünfmal auf die Versionsnummer tippen. Beim ersten Mal „Admin-Schlüssel anlegen“ und den angezeigten Code in `KEYS` in `src/admin.js` eintragen. Der Code enthält nur den öffentlichen Schlüssel.
+- Ohne Server wirkt der Admin-Bereich nur auf dem eigenen Gerät. In der CrazyGames-Fassung fehlt er.
 
 ## CrazyGames-Fassung
 

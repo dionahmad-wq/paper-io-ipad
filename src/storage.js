@@ -1,7 +1,7 @@
 /** Lokale Persistenz. Privates Surfen kann localStorage sperren; das Spiel läuft dann ohne Speichern weiter. */
 import { platform } from './platform.js';
 
-export const VERSION = 16; // zusammen mit CACHE in sw.js erhöhen
+export const VERSION = 17; // zusammen mit CACHE in sw.js erhöhen
 const KEY = 'paper-io-ipad:v1'; // alter Projektname: nicht ändern, sonst verlieren alle ihren Spielstand
 const DEFAULTS = {
   profile: null, // { name, flag }
@@ -26,5 +26,10 @@ export const hydrate = (raw) => ({
 export const store = { ...hydrate(raw), account: raw.account && typeof raw.account.id === 'string' ? raw.account : null }; // account: { id, saved, at }
 /** Alles, was ins Konto gehört, als kompakter Text in fester Reihenfolge. */
 export const exportSave = () => { const { account, ...rest } = store; return JSON.stringify(rest); };
+/** Zufällige Gerätekennung: Damit kann ein Host jemanden für seinen Raum aussperren. Sie geht nur an Hosts, deren Raum man betritt. */
+export function deviceId() {
+  const k = 'wimpelo:device';
+  try { let v = platform.storage.getItem(k); if (!v) platform.storage.setItem(k, v = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')); return v; } catch { return ''; }
+}
 export function save() { try { platform.storage.setItem(KEY, JSON.stringify(store)); } catch { /* Speichern nicht möglich */ } }
 export function clear() { try { platform.storage.removeItem(KEY); } catch { /* nichts gespeichert */ } }

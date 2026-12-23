@@ -22,13 +22,14 @@ for (const f of Object.keys(files)) {
     s = cut(s, /<link rel="manifest"[^>]*>\n/); s = cut(s, /<link rel="apple-touch-icon"[^>]*>\n/);
     s = s.replace(/<meta name="(apple-)?mobile-web-app[^>]*>\n/g, '');
     s = cut(s, / *<button class="btn soft" id="account"><\/button>\n/); s = cut(s, / *<button[^>]*id="pLogin">.*\n/); s = cut(s, / *<div class="row version">.*\n/);
-    s = cut(s, /<div class="veil" id="dlgAccount"[\s\S]*?\n<\/div><\/div>\n/); s = cut(s, /<div class="veil" id="dlgAd"[\s\S]*?\n<\/div><\/div>\n/);
+    s = cut(s, /<div class="veil" id="dlgAccount"[\s\S]*?\n<\/div><\/div>\n/); s = cut(s, /<div class="veil" id="dlgAdmin"[\s\S]*?\n<\/div><\/div>\n/); s = cut(s, /<div class="veil" id="dlgAd"[\s\S]*?\n<\/div><\/div>\n/);
     s = s.replace(/<!--.*?-->\n/g, '');
     s = cut(s, /(?=<link rel="stylesheet")/, '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n');
   }
   if (f === 'src/ui.js') { // Konto und Update-Knopf gibt es dort nicht
     s = cut(s, /\/\*\* Holt garantiert[\s\S]*?\n}\n/); s = cut(s, /  if \(!platform\.portal\) initUpdate\(\);\n/); s = cut(s, /  if \(!platform\.portal\) \$\('pLogin'\).*\n|(?<=\.hidden = first;) if \(!platform\.portal\) \$\('pLogin'\).*(?=\n)/);
     s = cut(s, /function syncAccount\([\s\S]*?\n}\n/, 'function syncAccount() {}\n'); s = cut(s, /function initAccount\(\) {[\s\S]*?\n}\n/, 'function initAccount() {}\n'); s = cut(s, /import \* as account.*\n/);
+    s = cut(s, /import \* as admin.*\n/); s = cut(s, /function initAdmin\(\) {[\s\S]*?\n}\n/, 'function initAdmin() {}\n'); s = cut(s, /(?<=import { )ADMIN_HAT, /);
   }
   for (const [de, en] of TEXT[f] || []) { if (!s.includes(de)) throw new Error(`${f}: Text nicht gefunden: ${de}`); s = s.replaceAll(de, en); }
   if (f === 'src/flags.js') {
@@ -44,7 +45,7 @@ for (const f of Object.keys(files)) {
   }
   files[f] = s;
 }
-delete files['src/account.js'];
+delete files['src/account.js']; delete files['src/admin.js'];
 
 // Kein deutscher Text darf übrig bleiben: Zeichenketten und HTML-Text ohne Kommentare prüfen
 const GERMAN = /[äöüßÄÖÜ]|\b(der|die|das|und|nicht|ist|dein|deine|du|mit|für|noch|kein|keine|wird|zum|zur|ein|eine|von)\b/i;

@@ -7,8 +7,9 @@ import { LEVELS } from './ai.js';
 import { COLORS, PATTERNS, patternTile, preview, tones } from './renderer.js';
 import { VERSION, store, save } from './storage.js';
 import * as account from './account.js';
+import * as admin from './admin.js';
 import { platform } from './platform.js';
-import { GIFT, ITEMS, KINDS, buy, fallback, giftReady, takeGift } from './shop.js';
+import { ADMIN_HAT, GIFT, ITEMS, KINDS, buy, fallback, giftReady, takeGift } from './shop.js';
 import { play, setSound } from './audio.js';
 import { cleanCode, validCode } from './net.js';
 
@@ -31,7 +32,7 @@ export const pct = (v) => (v * 100).toFixed(1).replace('.', ',') + ' %';
 export const clock = (s) => { s = Math.max(0, Math.floor(s)); return `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}`; };
 const longTime = (s) => (s < 60 ? `${s | 0} s` : s < 3600 ? `${(s / 60) | 0} min` : `${(s / 3600) | 0} h ${((s % 3600) / 60) | 0} min`);
 
-export const on = { revive() {}, create() {}, join() {}, start() {}, resume() {}, lobby() {}, pause() {}, quit() {}, changed() {} };
+export const on = { revive() {}, create() {}, join() {}, start() {}, resume() {}, lobby() {}, pause() {}, quit() {}, changed() {}, manage() {}, lock() {}, restart() {} };
 
 // ------------------------------------------------------------------ Name
 
@@ -170,7 +171,7 @@ export function init() {
   for (const b of document.querySelectorAll('[data-bots]')) b.onclick = () => { play('tap'); set('bots')(s.bots + +b.dataset.bots); };
   for (const b of document.querySelectorAll('[data-netbots]')) b.onclick = () => { play('tap'); s.netBots += +b.dataset.netbots; save(); syncToggles(); };
   for (const i of document.querySelectorAll('[data-set]')) i.onchange = () => { s[i.dataset.set] = i.checked; save(); syncToggles(); play('tap'); };
-  initProfile(); initShop(); initAccount();
+  initProfile(); initShop(); initAccount(); initHost(); initAdmin();
   $('editProfile').onclick = () => { play('tap'); openProfile(); };
   if (!platform.portal) initUpdate();
   $('play').onclick = () => on.start();
@@ -317,8 +318,74 @@ export function online(view, { text: t = '', code } = {}) {
   if (view === 'host') { $('nShow').textContent = code; $('nShare').textContent = 'Link teilen'; }
   if ($('dlgOnline').hidden) open('dlgOnline');
 }
-export const onlineCount = (n) => { $('nCount').textContent = n < 2 ? 'Noch niemand beigetreten.' : n === 2 ? '1 Person wartet schon.' : `${n - 1} Personen warten schon.`; };
+export const onlineCount = (n) => { $('nCount').textContent = n < 2 ? 'Noch niemand beigetreten.' : n === 2 ? '1 Person wartet schon.' : `${n - 1} Personen warten schon.`; if (!$('dlgHost').hidden) syncHost(); };
 export const room = (code) => { $('hRoom').hidden = !code; $('hRoom').textContent = code ? `Raum ${code}` : ''; };
+
+// ------------------------------------------------------------------ Raum verwalten (nur Host)
+
+let hosted = null; // der Raum, den der offene Dialog zeigt
+
+function syncHost() {
+  const list = [...hosted.guests];
+  $('rList').replaceChildren(...list.map((g) => {
+    const li = document.createElement('li'), img = new Image(), name = document.createElement('span'), b = document.createElement('button');
+    img.className = 'flag'; img.alt = ''; img.src = flagUrl(g.profile.flag); name.textContent = g.profile.name;
+    b.type = 'button'; b.className = 'btn soft'; b.textContent = 'Rauswerfen'; b.setAttribute('aria-label', `${g.profile.name} rauswerfen`);
+    b.onclick = () => { play('tap'); if (b.classList.contains('sure')) hosted.kick(g); else { b.classList.add('sure'); b.textContent = 'Wirklich?'; b.setAttribute('aria-label', `${g.profile.name} wirklich rauswerfen?`); } };
+    li.append(img, name, b); return li;
+  }));
+  if (!list.length) { const li = document.createElement('li'); li.className = 'hint'; li.textContent = 'Außer dir ist noch niemand da.'; $('rList').append(li); }
+}
+
+export function hostDialog(room) {
+  hosted = room; syncHost(); $('rLock').checked = room.locked;
+  $('rRestart').hidden = !room.engine; $('rRestart').classList.remove('sure'); $('rRestart').textContent = 'Runde für alle neu starten';
+  open('dlgHost');
+}
+
+function initHost() {
+  $('rLock').onchange = (e) => { play('tap'); on.lock(e.target.checked); };
+  $('rRestart').onclick = (e) => { const b = e.currentTarget; if (b.classList.contains('sure')) on.restart(); else { play('tap'); b.classList.add('sure'); b.textContent = 'Wirklich neu starten?'; } };
+}
+
+// ------------------------------------------------------------------ Admin-Bereich
+
+function initAdmin() {
+  if (platform.portal) return;
+  let unlocked = false, busy = false, taps = 0, tapAt = 0;
+  const sync = (note = '') => {
+    const view = unlocked ? 'open' : admin.KEYS.length ? 'locked' : admin.pending() ? 'code' : 'new', s = store.settings;
+    for (const x of document.querySelectorAll('#dlgAdmin [data-m]')) x.hidden = x.dataset.m !== view;
+    $('mText').textContent = !admin.available() ? 'Dieser Browser unterstützt keine Passkeys. Öffne das Spiel in Safari.'
+      : view === 'new' ? 'Lege einen Schlüssel an. Er bleibt auf deinem Gerät, geschützt durch Face ID, Touch ID oder deinen Gerätecode.'
+      : view === 'code' ? 'Fertig! Dieser Code ist öffentlich und kein Geheimnis. Er muss jetzt noch ins Spiel eingetragen werden.'
+      : view === 'locked' ? 'Nur mit dem Admin-Schlüssel zu öffnen.' : 'Freigeschaltet, bis du das Spiel neu lädst.';
+    $('mCreate').disabled = $('mUnlock').disabled = !admin.available();
+    $('mCode').textContent = admin.pending(); $('mAmount').value = store.coins; $('mCrown').checked = s.hat === ADMIN_HAT;
+    const all = ITEMS.every(owns); $('mAll').disabled = all; $('mAll').textContent = all ? 'Alle Artikel sind freigeschaltet' : 'Alle Artikel freischalten';
+    $('mNote').textContent = note;
+  };
+  const run = async (job) => {
+    if (busy) return;
+    busy = true; play('tap'); $('mNote').textContent = 'Bitte bestätigen …';
+    try { sync(await job()); } catch (e) { sync(account.errorText(e)); }
+    busy = false;
+  };
+  $('sVersion').onclick = () => { // fünfmal tippen
+    const now = performance.now(); taps = now - tapAt < 1500 ? taps + 1 : 1; tapAt = now;
+    if (taps === 5) { taps = 0; play('tap'); close('dlgSettings'); sync(); open('dlgAdmin'); }
+  };
+  $('mCreate').onclick = () => run(async () => { await admin.create(); return 'Schlüssel angelegt.'; });
+  $('mCopy').onclick = async () => { play('tap'); try { await navigator.clipboard.writeText(admin.pending()); $('mNote').textContent = 'Code kopiert.'; } catch { $('mNote').textContent = 'Kopieren nicht möglich. Markiere den Code und kopiere ihn von Hand.'; } };
+  $('mUnlock').onclick = () => run(async () => { unlocked = await admin.unlock(); return unlocked ? 'Willkommen, Admin!' : 'Dieser Schlüssel gehört nicht zum Admin.'; });
+  $('mCoins').onsubmit = (e) => {
+    e.preventDefault(); if (!unlocked) return;
+    const t = $('mAmount').value.trim(); if (!/^\d{1,7}$/.test(t)) { $('mNote').textContent = 'Bitte gib eine Zahl von 0 bis 9999999 ein.'; return; }
+    $('mAmount').blur(); store.coins = +t; save(); refreshLobby(); play('coin'); sync('Münzen gesetzt.');
+  };
+  $('mAll').onclick = () => { if (!unlocked) return; store.owned = [...new Set([...store.owned, ...ITEMS.map((i) => i.key)])]; save(); refreshLobby(); play('coin'); sync('Alles freigeschaltet.'); };
+  $('mCrown').onchange = (e) => { if (!unlocked) return; store.settings.hat = e.target.checked ? ADMIN_HAT : ''; save(); refreshLobby(); on.changed('hat'); play('tap'); };
+}
 
 // ------------------------------------------------------------------ HUD
 
@@ -368,6 +435,7 @@ export function pauseDialog(quit, role) {
   $('zText').textContent = role === 'host' ? (quit ? 'Du bist Host: Der Raum schließt dann für alle.' : 'Online läuft das Spiel für alle weiter.')
     : role ? (quit ? 'Dein Ergebnis wird gespeichert.' : 'Online läuft das Spiel für alle weiter.')
     : quit ? 'Dein Ergebnis wird gespeichert, die Runde endet.' : 'Die Arena wartet auf dich.';
+  $('zManage').hidden = role !== 'host';
   if ($('dlgPause').hidden) open('dlgPause');
 }
 

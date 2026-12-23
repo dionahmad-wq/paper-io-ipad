@@ -6,7 +6,7 @@
  * die Verbindung her; die Spieldaten laufen danach direkt zwischen den Geräten.
  *
  *   Gast -> Host   hi {profile} · in {a} · spawn · ping · bye
- *   Host -> Gast   wait · full {you, roster, grid, paths} · s {t, p, g, ev} · roster · bye
+ *   Host -> Gast   locked · kicked · wait · full {you, roster, grid, paths} · s {t, p, g, ev} · roster · bye
  *
  * Alles, was über die Leitung kommt, gilt als nicht vertrauenswürdig und wird vor der Verwendung geprüft.
  */
@@ -74,7 +74,7 @@ export function diffRuns(prev, cur) {
 
 export class Host {
   /** @param cb { count(n), join(client), leave(client), spawn(client) } */
-  constructor(cb) { this.cb = cb; this.guests = new Set(); this.engine = null; this.role = 'host'; this.lastSend = 0; this.events = []; }
+  constructor(cb) { this.cb = cb; this.guests = new Set(); this.engine = null; this.role = 'host'; this.lastSend = 0; this.events = []; this.locked = false; this.banned = new Set(); }
 
   async open() {
     for (let k = 0; ; k++) {
@@ -99,7 +99,9 @@ export class Host {
   receive(g, m) {
     if (!m || typeof m !== 'object') return;
     if (m.k === 'hi' && !g.profile) {
-      if (this.guests.size + 1 >= MAX_HUMANS) { g.conn.send({ k: 'full-room' }); setTimeout(() => g.conn.close(), 500); return; }
+      const id = typeof m.id === 'string' ? m.id.slice(0, 40) : '', no = this.banned.has(id) ? 'kicked' : this.locked ? 'locked' : this.guests.size + 1 >= MAX_HUMANS ? 'full-room' : '';
+      if (no) { g.conn.send({ k: no }); setTimeout(() => g.conn.close(), 500); return; }
+      g.id = id;
       g.profile = { ...cleanProfile(m.profile), human: true };
       this.guests.add(g); this.cb.count(this.guests.size + 1);
       if (this.engine) this.enter(g); else g.conn.send({ k: 'wait' });
@@ -115,13 +117,24 @@ export class Host {
     if (g.player) this.cb.leave(g);
   }
 
-  /** Runde läuft: alle Wartenden aufnehmen. */
+  /** Wirft einen Gast raus und sperrt sein Gerät für diesen Raum. */
+  kick(g) {
+    if (!this.guests.delete(g)) return;
+    if (g.id) this.banned.add(g.id);
+    try { g.conn.send({ k: 'kicked' }); } catch { /* schon weg */ }
+    setTimeout(() => g.conn.close(), 500);
+    if (g.player) this.cb.leave(g);
+    g.player = null; this.cb.count(this.guests.size + 1);
+  }
+
+  /** Runde beginnt (auch von vorn): alle Gäste aufnehmen. */
   begin(engine) {
-    this.engine = engine; this.sent = new Uint8Array(engine.n); this.version = -1; this.events = [];
+    this.lastSend = -1; this.engine = engine; this.sent = new Uint8Array(engine.n); this.version = -1; this.events = [];
     for (const g of this.guests) this.enter(g);
   }
 
   enter(g) {
+    g.anew = !!g.player; // Neustart: Der Gast verwirft die alte Arena
     this.cb.join(g);
     g.fresh = true; this.rosterDirty = true;
   }
@@ -152,7 +165,7 @@ export class Host {
       if (dc && dc.bufferedAmount > 250000) { c.fresh = true; continue; }
       if (c.fresh) {
         whole ||= { grid: diffRuns(new Uint8Array(e.n), e.owner), paths: e.players.filter((q) => q && q.alive && q.path.length).map((q) => [q.id, q.path.map((v) => +v.toFixed(1))]), roster: this.roster() };
-        c.conn.send({ k: 'full', you: c.player.id, t: e.time, w: e.w, h: e.h, p, ...whole }); c.fresh = false;
+        c.conn.send({ k: 'full', you: c.player.id, t: e.time, w: e.w, h: e.h, p, ...(c.anew ? { anew: 1 } : {}), ...whole }); c.fresh = c.anew = false;
       } else { if (roster) c.conn.send({ k: 'roster', roster }); c.conn.send(state); }
     }
   }
@@ -170,7 +183,7 @@ export class Guest {
   /** @param cb { wait(), ready(engine, me), full(), end(text), stall(bool) } */
   constructor(cb) { this.cb = cb; this.role = 'guest'; this.queue = []; this.engine = null; this.lastA = null; this.sentAt = 0; this.heard = performance.now(); }
 
-  async open(code, profile) {
+  async open(code, profile, id = '') {
     this.code = cleanCode(code);
     this.peer = await openPeer();
     if (this.closed) { this.peer.destroy(); throw new Error('abgebrochen'); }
@@ -178,7 +191,7 @@ export class Guest {
       const t = setTimeout(() => bad(new Error('timeout')), 15000);
       this.peer.on('error', (e) => { clearTimeout(t); if (!this.engine) bad(e); });
       const c = this.conn = this.peer.connect(PREFIX + this.code, { reliable: true });
-      c.on('open', () => { clearTimeout(t); this.heard = performance.now(); c.send({ k: 'hi', profile }); this.ping = setInterval(() => this.tick(), 1000); ok(); });
+      c.on('open', () => { clearTimeout(t); this.heard = performance.now(); c.send({ k: 'hi', profile, id }); this.ping = setInterval(() => this.tick(), 1000); ok(); });
       c.on('data', (m) => { this.heard = performance.now(); try { this.receive(m); } catch { /* fehlerhafte Nachricht verwerfen */ } });
       c.on('close', () => this.end('Der Raum wurde geschlossen oder die Verbindung ist abgebrochen.'));
     });
@@ -205,8 +218,11 @@ export class Guest {
     if (this.closed || !m) return;
     if (m.k === 'wait') this.cb.wait();
     else if (m.k === 'full-room') this.end('Der Raum ist voll.');
+    else if (m.k === 'locked') this.end('Der Host hat den Raum gesperrt.');
+    else if (m.k === 'kicked') this.end('Der Host hat dich aus dem Raum entfernt.');
     else if (m.k === 'bye') this.end('Der Host hat den Raum geschlossen.');
     else if (m.k === 'full' || m.k === 's' || m.k === 'roster') {
+      if (m.k === 'full' && m.anew) { this.engine = null; this.queue = []; this.off = undefined; this.lastA = null; }
       if (m.k !== 'roster') {
         // Uhr des Hosts schätzen: schnelle Pakete zählen sofort, langsame verschieben sie nur träge
         const off = m.t - performance.now() / 1000;

@@ -145,7 +145,7 @@
   <section data-n="host">
     <p>Schick deinen Freunden den Code oder den Link.</p>
     <strong class="code" id="nShow"></strong>
-    <button class="btn soft" id="nShare">Link teilen</button>
+    <div class="actions pair"><button class="btn soft" id="nShare">Link teilen</button><button class="btn soft" data-act="manage">Raum verwalten</button></div>
     <p id="nCount" role="status"></p>
     <div class="toggles">
       <label><span>Bots spielen mit<small id="nBotHint"></small></span><input type="checkbox" role="switch" data-set="netFill"></label>
@@ -185,7 +185,7 @@
 
 <div class="veil" id="dlgPause" hidden><div class="sheet small" role="dialog" aria-modal="true" aria-labelledby="zTitle">
   <h2 id="zTitle"></h2><p id="zText"></p>
-  <div class="stack"><button class="btn main" data-act="resume">Weiterspielen</button><button class="btn soft" data-act="settings">Einstellungen</button><button class="btn soft" data-act="lobby">Zur Lobby</button></div>
+  <div class="stack"><button class="btn main" data-act="resume">Weiterspielen</button><button class="btn soft" id="zManage" data-act="manage" hidden>Raum verwalten</button><button class="btn soft" data-act="settings">Einstellungen</button><button class="btn soft" data-act="lobby">Zur Lobby</button></div>
 </div></div>
 
 <div class="veil" id="dlgOver" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="oTitle">
@@ -196,6 +196,31 @@
   <p class="crown coins"><svg><use href="#i-coin"/></svg><span><b id="oCoins"></b><small id="oWhy"></small></span></p>
   <button class="btn gift" id="oRevive" data-act="revive">Wiederbeleben (Werbung ansehen)</button>
   <div class="actions"><button class="btn main" data-act="again">Nochmal spielen</button><button class="btn soft" data-act="lobby">Zur Lobby</button></div>
+</div></div>
+
+<div class="veil" id="dlgHost" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+  <h2 id="rTitle">Raum verwalten</h2>
+  <h3>Spieler</h3>
+  <ul id="rList"></ul>
+  <p class="hint">Wer rausfliegt, kommt mit demselben Gerät nicht mehr in diesen Raum.</p>
+  <div class="toggles"><label><span>Raum sperren<small>Niemand Neues kann beitreten</small></span><input type="checkbox" role="switch" id="rLock"></label></div>
+  <button class="btn soft" id="rRestart"></button>
+  <div class="actions"><button class="btn main" data-close>Fertig</button></div>
+</div></div>
+
+<div class="veil" id="dlgAdmin" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <h2 id="mTitle">Admin-Bereich</h2>
+  <p id="mText"></p>
+  <section data-m="new"><button class="btn main" id="mCreate">Admin-Schlüssel anlegen</button></section>
+  <section data-m="code"><p class="key" id="mCode"></p><button class="btn main" id="mCopy">Code kopieren</button></section>
+  <section data-m="locked"><button class="btn main" id="mUnlock">Freischalten</button></section>
+  <section data-m="open">
+    <form id="mCoins" novalidate><label for="mAmount">Münzen</label><div class="field"><input id="mAmount" inputmode="numeric" maxlength="7" autocomplete="off"><button class="btn soft">Setzen</button></div></form>
+    <button class="btn soft" id="mAll">Alle Artikel freischalten</button>
+    <div class="toggles"><label><span>Admin-Krone tragen<small>Deine Freunde sehen sie auch online</small></span><input type="checkbox" role="switch" id="mCrown"></label></div>
+  </section>
+  <p class="note" id="mNote" role="status"></p>
+  <button class="btn soft" data-close>Schließen</button>
 </div></div>
 
 <div class="veil" id="dlgAd" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="adName">
